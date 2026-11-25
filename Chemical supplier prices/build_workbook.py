@@ -9,7 +9,8 @@ Inputs (all next to this script):
   query_lists/library_compounds.csv   from make_query_lists.py (used to fill a missing name, and to check formulas)
 Output:
   aggregator_prices.xlsx   Sources sheet, one sheet per supplier (merged across marketplaces), then the sheets
-                           copied from the earlier workbook (Chem-Impex, Selleck, Suppliers)
+                           of the earlier workbook (Suppliers, Chem-Impex, Selleck Chemicals) kept as they are; the
+                           marketplace suppliers are also added to its Suppliers status sheet
   pubchem_cache.json       PubChem answers, so a rerun asks PubChem only for new CAS numbers
 
 The column names of the exports are matched with the synonym lists in COLUMN_SYNONYMS below; when a marketplace's
@@ -23,7 +24,6 @@ import pandas as pd
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
-from copy import copy
 
 HERE = Path(__file__).resolve().parent
 RAW = HERE / "raw"
@@ -288,25 +288,12 @@ def write_supplier(wb, supplier, rows, taken):
     return names
 
 
-def copy_sheet(src_ws, wb, taken):
-    ws = wb.create_sheet(sheet_title(src_ws.title, taken))
-    for row in src_ws.iter_rows():
-        for c in row:
-            n = ws.cell(row=c.row, column=c.column, value=c.value)
-            if c.has_style:
-                n.font, n.fill, n.border = copy(c.font), copy(c.fill), copy(c.border)
-                n.alignment, n.number_format = copy(c.alignment), c.number_format
-            if c.hyperlink:
-                n.hyperlink = c.hyperlink.target or c.hyperlink.location
-    for k, d in src_ws.column_dimensions.items():
-        ws.column_dimensions[k].width = d.width
-    ws.freeze_panes = src_ws.freeze_panes
-    return ws.title, src_ws.max_row - 1
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--old", default=str(Path.home() / "Downloads" / "chemical_supplier_prices.xlsx"))
+    here_copy = HERE / "chemical_supplier_prices.xlsx"
+    ap.add_argument("--old", default=str(here_copy if here_copy.exists() else
+                                         Path.home() / "Downloads" / "chemical_supplier_prices.xlsx"),
+                    help="the earlier workbook to add onto (never modified)")
     ap.add_argument("--no-pubchem", action="store_true")
     a = ap.parse_args()
 
@@ -357,7 +344,19 @@ def main():
         merged.setdefault(key, []).append((s, rs))
     by_sup = {max(v, key=lambda x: len(x[1]))[0]: [r for _, rs in v for r in rs] for v in merged.values()}
 
-    wb = Workbook(); src = wb.active; src.title = "Sources"; taken = {"sources"}
+    # start from the earlier workbook (its sheets kept exactly as they are) and add onto it; the result is saved
+    # as aggregator_prices.xlsx, the earlier file itself is never written
+    base = Path(a.old)
+    if base.exists():
+        wb = load_workbook(base)
+        old_sheets = [(ws.title, ws.max_row - 1) for ws in wb.worksheets]
+    else:
+        print(f"note: earlier workbook not found at {base}; starting a new one")
+        wb = Workbook(); wb.remove(wb.active); old_sheets = []
+    if "Sources" in wb.sheetnames:
+        del wb["Sources"]
+    src = wb.create_sheet("Sources", 0)
+    taken = {t.lower() for t in wb.sheetnames}
     log = pd.read_csv(HERE / "sources_log.csv", dtype=str).fillna("") if (HERE / "sources_log.csv").exists() else None
     src.append(["Marketplace", "What was collected", "Date", "Problems", "Raw files", "Priced rows", "Suppliers",
                 "Build notes"])
@@ -378,24 +377,26 @@ def main():
     counts = []
     for s in sorted(by_sup, key=lambda s: (-len(by_sup[s]), s.lower())):
         rs = sorted(by_sup[s], key=lambda r: (r["Name (as listed)"].lower(), r["CAS"], r["Supplier catalog #"], r["Price"]))
-        counts.append((s, len(rs), write_supplier(wb, s, rs, taken)))
+        name = s if s.lower() not in {t.lower() for t, _ in old_sheets} else f"{s[:14]} (marketplaces)"
+        counts.append((s, len(rs), write_supplier(wb, name, rs, taken), sorted({r["Marketplace (source)"] for r in rs})))
 
-    copied = []
-    old = Path(a.old)
-    if old.exists():
-        owb = load_workbook(old)          # opened read-only in effect: never saved
-        for ws in owb.worksheets:
-            copied.append(copy_sheet(ws, wb, taken))
-    else:
-        print(f"note: earlier workbook not found at {old}; its sheets were not copied")
+    # add the marketplace suppliers to the earlier workbook's "Suppliers" status sheet
+    if "Suppliers" in wb.sheetnames and counts:
+        st = wb["Suppliers"]
+        # drop rows a previous run of this script added, so a rerun does not repeat them
+        for r in range(st.max_row, 1, -1):
+            if str(st.cell(r, 4).value or "").startswith("Via marketplace"):
+                st.delete_rows(r)
+        for s, n, sheets, mps in counts:
+            st.append([s, "Collected", n, f"Via marketplace ({', '.join(mps)}); sheet: {', '.join(sheets)}"])
     src.append([])
-    src.append(["Copied sheets", ", ".join(f"{t} ({n} rows)" for t, n in copied) or f"not found: {old}",
-                date.today().isoformat(), "", old.name, "", "", ""])
+    src.append(["Earlier sheets", ", ".join(f"{t} ({n} rows)" for t, n in old_sheets) or f"not found: {base}",
+                date.today().isoformat(), "", base.name, "", "", "kept unchanged from the earlier workbook"])
 
     wb.save(OUT)
     print(f"wrote {OUT}")
     print(f"{len(rows)} rows, {len(counts)} suppliers")
-    for s, n, sheets in counts:
+    for s, n, sheets, _ in counts:
         print(f"  {n:>8}  {s}" + (f"  (sheets: {', '.join(sheets)})" if len(sheets) > 1 else ""))
     for mk, ns in notes.items():
         for n in ns:
