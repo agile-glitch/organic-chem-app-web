@@ -80,6 +80,20 @@ const check = (n, ok, d) => { if (!ok) { fails++; console.log('FAIL', n, d === u
   const [dl] = await Promise.all([p.waitForEvent('download'), btn('Export PNG').click()]);
   const path = await dl.path(); const fs = require('fs'); const buf = fs.readFileSync(path);
   check('Export PNG saves a PNG', buf.slice(1, 4).toString() === 'PNG' && buf.length > 5000, buf.length);
+  // pages: 8.5 × 11 in sheets, one more each time the canvas is scrolled to the bottom; Export PDF / Word give one sheet each
+  const pg0 = await p.evaluate(() => ({ n: Draw.pageCount, w: Draw.PAGE.w, h: Draw.PAGE.h }));
+  check('the canvas is letter-size pages (8.5 × 11)', Math.abs(pg0.w / pg0.h - 8.5 / 11) < 1e-9, pg0);
+  await p.mouse.move(...at(400, 300)); for (let i = 0; i < 8; i++) { await p.mouse.wheel(0, 700); await p.waitForTimeout(60); }
+  const pg1 = await p.evaluate(() => Draw.pageCount);
+  check('scrolling to the bottom adds pages', pg1 > pg0.n, { before: pg0.n, after: pg1 });
+  check('a block that would cross a page break moves to the next page', await p.evaluate(() => { const P = Draw.PAGE; return Draw.fitOnPage(P.h - 100, 300) === P.top(1) + P.margin && Draw.fitOnPage(200, 300) === 200; }));
+  await p.evaluate(() => { const t = new Draw.TextBox('on page two'); t.x = 100; t.y = Draw.PAGE.top(1) + 100; Draw.addItem(t); });
+  const [dp] = await Promise.all([p.waitForEvent('download'), btn('Export PDF').click()]);
+  const pdf = fs.readFileSync(await dp.path()).toString('latin1');
+  check('Export PDF: one letter page per page drawn on', pdf.startsWith('%PDF-') && /\/Count 2 /.test(pdf) && (pdf.match(/\/MediaBox \[0 0 612 792\]/g) || []).length === 2, pdf.length);
+  const [dw] = await Promise.all([p.waitForEvent('download'), btn('Export Word').click()]);
+  const docx = fs.readFileSync(await dw.path());
+  check('Export Word: a .docx with a picture per page', docx.slice(0, 2).toString() === 'PK' && docx.includes('word/media/page2.png') && !docx.includes('word/media/page3.png'), docx.length);
   check('no page errors', errs.length === 0, errs);
   await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

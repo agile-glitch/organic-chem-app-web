@@ -1186,10 +1186,15 @@
     const steps = Array.isArray(payload.steps) ? payload.steps : [];
     // under whatever is on the canvas already (an empty canvas starts at the top left)
     let y = D.items.length ? Math.max(...D.items.map(it => { const b = it.bbox(); return b.y + b.h; })) + 60 : Y0;
-    const top = y, added = [], rows = [];
+    const fit = (y0, hgt) => D.fitOnPage ? D.fitOnPage(y0, hgt) : y0;   // never across a page break: on to the next page instead
+    const added = [], rows = [];
     const put = (it, list) => { (list || added).push(it); return it; };
-    const line = (str, size, opts) => { const t = textItem(str, size, opts); t.x = X0; t.y = y; t.render(); y += t.bbox().h; return put(t); };
-    line(payload.title || ('Mechanism for ' + (payload.name || 'this reaction')), 22, { bold: true });
+    const line = (str, size, opts) => {
+      const t = textItem(str, size, opts); t.x = X0; t.y = y; t.render();
+      const hgt = t.bbox().h, y1 = fit(y, hgt); if (y1 !== y) { t.y = y1; t.render(); }
+      y = y1 + hgt; return put(t);
+    };
+    const titleItem = line(payload.title || ('Mechanism for ' + (payload.name || 'this reaction')), 22, { bold: true }), top = titleItem.y;
     if (payload.status) line('Status: ' + payload.status, 13, { color: /^verified/.test(payload.status) ? '#2b8a3e' : '#9a3412' });
     // a workbook mechanism with an engine step put in (a carbocation shift): the engine's step is drawn on the user's own
     // molecule, the workbook's on its example, so the molecule changes between them; said in the heading and at each change
@@ -1227,20 +1232,31 @@
         info.forEach(a => { a.step = no; a.tailBond = mv(a.tailBond); a.tailLines = a.tailLines && a.tailLines.map(l => l.map(mv)); a.tgtMid = mv(a.tgtMid); a.ends = a.ends.map(mv); a.tgtLines = a.tgtLines && a.tgtLines.map(l => l.map(mv)); a.src = mv(a.src); a.X = mv(a.X); a.Y = mv(a.Y); a.newBond = a.newBond && a.newBond.map(mv); });
         block.push(...row); bottom = dy + u.y + u.h;
       }
-      arrowInfo.push(...info); extras.push(...ex);
+      extras.push(...ex);
       if (st.note) {
         const note = textItem(wrap(st.note, 100), NOTE_PX, { color: '#444' });
         note.x = X0; note.y = bottom + 2; note.render(); block.push(note); bottom = note.y + note.bbox().h;
       }
+      {                                        // the whole step on one page: moved down to the next page if it would cross a break
+        const u = union(block), d = fit(u.y, u.h) - u.y;
+        if (d) {
+          block.forEach(it => it.translate(0, d));
+          const mv = p => p && { x: p.x, y: p.y + d };
+          info.forEach(a => { a.tailBond = mv(a.tailBond); a.tailLines = a.tailLines && a.tailLines.map(l => l.map(mv)); a.tgtMid = mv(a.tgtMid); a.ends = a.ends.map(mv); a.tgtLines = a.tgtLines && a.tgtLines.map(l => l.map(mv)); a.src = mv(a.src); a.X = mv(a.X); a.Y = mv(a.Y); a.newBond = a.newBond && a.newBond.map(mv); });
+          bottom += d;
+        }
+      }
+      arrowInfo.push(...info);
       rows.push({ step: no, items: block, box: union(block) });
       added.push(...block);
       y = bottom + BLOCK_GAP;
     });
     if (!steps.length) line('There are no steps to draw for this mechanism.', 14, { color: '#555' });
-    // the scene is 3200 × 2200; the longest workbook mechanism (6 steps) fits on an empty canvas, but one drawn under
-    // others may not, so the scene grows downward instead of piling the new mechanism on top of what is there
-    const bottom = union(added).y + union(added).h;
+    // the canvas is a stack of 8.5 × 11 in pages: as many are added as the mechanism needs (one drawn under others goes
+    // on below them, never on top); a row wider than a page widens the canvas past the page's right edge
+    const all = union(added), bottom = all.y + all.h;
     D.ensureSceneHeight(bottom + 60);
+    if (D.ensureSceneWidth) D.ensureSceneWidth(all.x + all.w + 40);
     D.clearSelection();
     added.forEach(it => D.addItem(it));
     D.setMode('select');

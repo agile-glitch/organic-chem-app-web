@@ -13,6 +13,9 @@
    Arrows    drag an end to move it (sticks straight near horizontal; Shift = 15° steps; Alt = free), drag the middle to bend.
    Colour    Color ▾ colours the selection: lassoed atoms/bonds, whole molecules, text, arrows, electrons.
    Keys      Delete / Backspace removes the selection, Esc returns to Select. Ctrl + wheel zooms. Export PNG at 4x.
+   Pages     the canvas is a column of US Letter pages (8.5 × 11 in at 144 units per inch) like a Word document: scrolling
+             to the bottom (or + Page) adds one. Print (vector; "Save as PDF" in the dialog), Export PDF and Export Word
+             (.docx) give one sheet per page, up to the last page drawn on; a mechanism step never runs across a break.
 
    Molecules are laid out by Chem (js/chem.js, stereo kept by MolDraw.layoutKeepingStereo); names, IUPAC names and CAS
    numbers come from the same offline library as the Sketcher, so nothing here needs the internet. */
@@ -22,12 +25,17 @@
   if (!C || !page) return;
 
   const NS = 'http://www.w3.org/2000/svg';
-  const SCENE_W = 3200, SCENE_H = 2200;
+  /* the canvas is a stack of US Letter pages (8.5 × 11 in) at 144 scene units per inch, like a Word document: scrolling
+     to the bottom adds a page, and Print / Export PDF / Export Word give one sheet per page */
+  const UNITS_PER_IN = 144, PAGE_W = 8.5 * UNITS_PER_IN, PAGE_H = 11 * UNITS_PER_IN, PAGE_GAP = 30, PAGE_MARGIN = 40;
+  const PAGE_STEP = PAGE_H + PAGE_GAP;
+  const pageTop = k => k * PAGE_STEP;
   const BLUE = '#4a86e8', FONT = 'Arial, Helvetica, sans-serif';
   const EDGE = 7, MOVE_BOND = 16, MOVE_ATOM = 20, ROT_NEAR = 34, MIN_W = 90, MIN_H = 70, PAD = 30, CAPTION_PX = 14, TEXT_PX = 16;
   const BOND_LEN = 46;                                             // Chem.layoutGraph's bond length: setGraph scales a given graph to it
   const MECH_KINDS = new Set(['curved', 'fishhook']);              // mechanism arrows: one head (a pair) or one barb (one electron)
-  let sceneH = SCENE_H;                                            // grows (never shrinks) when a laid-out mechanism needs more room
+  let pageCount = 1, sceneW = PAGE_W;                              // pages are added (scrolling down, a mechanism laid out lower); the scene widens only for something drawn past the page's right edge
+  const sceneHeight = () => pageCount * PAGE_H + (pageCount - 1) * PAGE_GAP;
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window */ } } };
   const SHOW = Object.assign({ hydrogens: false, common: false, iupac: false, smiles: false, cas: false }, store.get('draw.show') || {});
 
@@ -705,8 +713,11 @@
     .dr-bar button:hover, .dr-dlg button:hover { background:#ebebef; }
     .dr-bar button.on, .dr-dlg button.on { background:#e0ecff; border-color:#7aa7ff; }
     .dr-gap { width:10px; } .dr-fill { flex:1; }
-    .dr-scroll { position:relative; flex:1; overflow:auto; background:#fff; border-top:1px solid #e3e3e3; }
-    .dr-scroll svg { display:block; user-select:none; }
+    .dr-scroll { position:relative; flex:1; overflow:auto; background:#e6e6ea; border-top:1px solid #d6d6dc; }
+    .dr-sheet { position:relative; width:max-content; margin:20px auto 40px; }
+    .dr-scroll svg { display:block; user-select:none; overflow:visible; }
+    .dr-pages rect { fill:#fff; stroke:#d0d0d6; stroke-width:1; filter:drop-shadow(0 1px 3px rgba(0,0,0,.18)); }
+    .dr-pages text { fill:#a0a0a8; font:12px system-ui,sans-serif; }
     .dr-edit { position:absolute; transform-origin:0 0; font:${TEXT_PX}px ${FONT}; line-height:1.25; padding:4px; min-width:16px; min-height:20px; outline:1.5px dashed ${BLUE}; background:#fff; white-space:pre; z-index:5; }
     .dr-color { position:absolute; z-index:30; background:#fff; border:1px solid #d6d6dc; border-radius:8px; padding:10px; box-shadow:0 6px 24px rgba(0,0,0,.18); width:210px; font:12px system-ui,sans-serif; color:#555; }
     .dr-color .sw { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; margin:6px 0; }
@@ -736,12 +747,40 @@
   page.innerHTML = '';
   const bar = document.createElement('div'); bar.className = 'dr-bar'; page.appendChild(bar);
   const scroll = document.createElement('div'); scroll.className = 'dr-scroll'; page.appendChild(scroll);
-  const svg = h('svg', { width: SCENE_W, height: SCENE_H, viewBox: `0 0 ${SCENE_W} ${SCENE_H}` });
-  scroll.appendChild(svg);
-  const sceneBg = h('rect', { x: 0, y: 0, width: SCENE_W, height: SCENE_H, fill: '#fff' }, svg);
+  const sheet = document.createElement('div'); sheet.className = 'dr-sheet'; scroll.appendChild(sheet);
+  const svg = h('svg', {});
+  sheet.appendChild(svg);
+  const pagesG = h('g', { class: 'dr-pages' }, svg);
   const world = h('g', {}, svg), overlay = h('g', {}, svg);
-  function fitScene() { svg.setAttribute('width', SCENE_W * zoom); svg.setAttribute('height', sceneH * zoom); svg.setAttribute('viewBox', `0 0 ${SCENE_W} ${sceneH}`); sceneBg.setAttribute('height', sceneH); }
-  function ensureSceneHeight(bottom) { if (bottom > sceneH) { sceneH = Math.ceil(bottom / 100) * 100; fitScene(); } return sceneH; }
+  function fitScene() {
+    const H = sceneHeight();
+    svg.setAttribute('width', sceneW * zoom); svg.setAttribute('height', H * zoom); svg.setAttribute('viewBox', `0 0 ${sceneW} ${H}`);
+    while (pagesG.childNodes.length / 2 < pageCount) {             // a white sheet and its page number per page
+      const k = pagesG.childNodes.length / 2;
+      h('rect', { x: 0, y: pageTop(k), width: PAGE_W, height: PAGE_H }, pagesG);
+      const t = h('text', { x: PAGE_W - 12, y: pageTop(k) + PAGE_H - 12, 'text-anchor': 'end' }, pagesG); t.textContent = 'Page ' + (k + 1);
+    }
+    while (pagesG.childNodes.length / 2 > pageCount) { pagesG.lastChild.remove(); pagesG.lastChild.remove(); }
+  }
+  function setPageCount(n) { n = Math.max(1, n); if (n !== pageCount) { pageCount = n; fitScene(); } }
+  function addPage() { setPageCount(pageCount + 1); }
+  /* enough pages to reach scene y = bottom (and a wider scene for anything past the right edge) */
+  function ensureSceneHeight(bottom) { setPageCount(Math.max(pageCount, Math.floor(bottom / PAGE_STEP) + 1)); return sceneHeight(); }
+  function ensureSceneWidth(right) { const w = Math.max(PAGE_W, Math.ceil(right)); if (w > sceneW) { sceneW = w; fitScene(); } return sceneW; }
+  const pageOf = y => Math.max(0, Math.floor(y / PAGE_STEP));
+  /* where a block of height hgt that would start at y should start so that it does not run over a page break: y itself
+     if it fits on its page, else the top margin of the next page (a block taller than a page stays where it is) */
+  function fitOnPage(y, hgt) {
+    const k = pageOf(y), limit = pageTop(k) + PAGE_H - PAGE_MARGIN;
+    if (y < pageTop(k) + PAGE_MARGIN && y + hgt <= limit) return Math.max(y, pageTop(k) + PAGE_MARGIN);
+    if (y + hgt <= limit || hgt > PAGE_H - 2 * PAGE_MARGIN) return y;
+    return pageTop(k + 1) + PAGE_MARGIN;
+  }
+  function usedPages() {                                           // pages from the first to the last one anything is drawn on
+    let last = 0;
+    items.forEach(it => { const b = it.bbox(); last = Math.max(last, pageOf(b.y + b.h - 1)); });
+    return last + 1;
+  }
 
   const items = [], sel = new Set();
   let mode = 'select', zoom = 1, drag = null, lassoRect = null, lassoEl = null, rubberEl = null;
@@ -759,8 +798,12 @@
   gap();
   mk('Delete', 'Delete the selected items (Delete key)', () => deleteSelected());
   const colorBtn = mk('Color ▾', 'Color the selection. With the Select tool, drag a rectangle around atoms, bonds, text or arrows first', () => toggleColorPanel());
-  mk('Clear all', '', () => { items.slice().forEach(removeItem); setMode('select'); });
+  mk('Clear all', '', () => clearAll());
   const fill = document.createElement('span'); fill.className = 'dr-fill'; bar.appendChild(fill);
+  mk('+ Page', 'Add a blank 8.5 × 11 in page at the end (scrolling to the bottom adds one too)', () => { addPage(); scroll.scrollTop = scroll.scrollHeight; });
+  mk('Print', 'Print the pages, one 8.5 × 11 in sheet each (choose "Save as PDF" in the print dialog for a PDF with sharp, vector lines)', () => printPages());
+  mk('Export PDF', 'Save the pages as a PDF, one 8.5 × 11 in page each', () => exportPdf());
+  mk('Export Word', 'Save the pages as a Word document (.docx), one 8.5 × 11 in page each', () => exportDocx());
   mk('Export PNG', 'Save the scheme as a high-resolution PNG', () => exportPng());
 
   function setMode(m) {
@@ -813,7 +856,7 @@
     ed.style.left = (tb.x * zoom) + 'px'; ed.style.top = (tb.y * zoom) + 'px'; ed.style.transform = `scale(${zoom})`; ed.style.color = tb.color;
     if (tb.size && tb.size !== TEXT_PX) ed.style.fontSize = tb.size + 'px';
     if (tb.bold) ed.style.fontWeight = 'bold';
-    ed.innerHTML = tb.html(); scroll.appendChild(ed);
+    ed.innerHTML = tb.html(); sheet.appendChild(ed);
     tb.editing = true; tb.render(); editing = { item: tb, el: ed };
     ed.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); ed.blur(); }
@@ -834,7 +877,7 @@
   function insertSymbol(sym) {
     if (editing) { editing.el.focus(); document.execCommand('insertText', false, sym); return; }
     const tb = new TextBox(sym);
-    tb.x = (scroll.scrollLeft + scroll.clientWidth / 2) / zoom - 12; tb.y = (scroll.scrollTop + scroll.clientHeight / 2) / zoom - 12;
+    tb.x = (scroll.scrollLeft + scroll.clientWidth / 2 - sheet.offsetLeft) / zoom - 12; tb.y = (scroll.scrollTop + scroll.clientHeight / 2 - sheet.offsetTop) / zoom - 12;
     addItem(tb); clearSelection(); select(tb); setMode('select');
   }
   function toggleScript(s) {
@@ -902,7 +945,7 @@
   });
   function start(d) {
     drag = d;
-    const mv = e => { if (drag) drag.move(pt(e), e); };
+    const mv = e => { if (drag) { const q = pt(e); if (q.y > sceneHeight() - 80) ensureSceneHeight(sceneHeight() + 1); drag.move(q, e); } };
     const up = e => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); const d2 = drag; drag = null; if (d2) d2.up(pt(e), e); };
     document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
   }
@@ -929,8 +972,11 @@
     const top = itemsAt(pt(e))[0];
     if (top instanceof MoleculeBox) editMolecule(top); else if (top instanceof TextBox) { select(top); startEditing(top); }
   });
+  /* scrolling to the bottom of the last page adds another one (the wheel too, when everything already fits in view) */
+  const nearBottom = () => scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 200;
+  scroll.addEventListener('scroll', () => { if (scroll.clientHeight && nearBottom()) addPage(); });
   scroll.addEventListener('wheel', e => {
-    if (!e.ctrlKey) return;
+    if (!e.ctrlKey) { if (e.deltaY > 0 && nearBottom()) addPage(); return; }
     e.preventDefault();
     zoom = Math.max(0.3, Math.min(3, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
     fitScene();
@@ -1048,6 +1094,115 @@
     img.src = url;
   }
 
+  /* ---- pages: print, PDF, Word. Page k is the scene rectangle (0, pageTop(k), PAGE_W, PAGE_H); what lies in the gap
+     between two pages or past the right edge is not on any sheet */
+  function pageSvg(k) {                                            // page k as a standalone SVG string, 8.5 × 11 in
+    const out = h('svg', { xmlns: NS, width: '8.5in', height: '11in', viewBox: `0 ${pageTop(k)} ${PAGE_W} ${PAGE_H}` });
+    h('rect', { x: 0, y: pageTop(k), width: PAGE_W, height: PAGE_H, fill: '#fff' }, out);
+    items.forEach(it => { const b = it.bbox(); if (b.y < pageTop(k) + PAGE_H && b.y + b.h > pageTop(k)) out.appendChild(it.exportNode()); });
+    return new XMLSerializer().serializeToString(out);
+  }
+  function renderPage(k, S = 2) {                                  // page k drawn on a canvas, S pixels per scene unit (2 = 288 dpi)
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(new Blob([pageSvg(k)], { type: 'image/svg+xml;charset=utf-8' })), img = new Image();
+      img.onload = () => {
+        const cv = document.createElement('canvas'); cv.width = Math.round(PAGE_W * S); cv.height = Math.round(PAGE_H * S);
+        const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); resolve(cv);
+      };
+      img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+  async function renderPages(S) { clearSelection(); stopEditing(); const n = usedPages(), out = []; for (let k = 0; k < n; k++) out.push(await renderPage(k, S)); return out; }
+  const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  const canvasBytes = (cv, type, q) => new Promise(res => cv.toBlob(b => b.arrayBuffer().then(a => res(new Uint8Array(a))), type, q));
+  const utf8 = str => new TextEncoder().encode(str);
+  const concat = parts => { const n = parts.reduce((a, p) => a + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+
+  /* Print: the pages as vector SVG, one per sheet, in a hidden frame (the browser's "Save as PDF" keeps the lines sharp) */
+  function printPages() {
+    clearSelection(); stopEditing();
+    const n = usedPages(), frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument;
+    doc.open();
+    doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Draw</title><style>@page{size:8.5in 11in;margin:0}html,body{margin:0;padding:0}' +
+      '.pg{width:8.5in;height:11in;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}.pg svg{display:block}</style></head><body>' +
+      Array.from({ length: n }, (_, k) => '<div class="pg">' + pageSvg(k) + '</div>').join('') + '</body></html>');
+    doc.close();
+    setTimeout(() => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); }, 250);
+  }
+
+  /* Export PDF: one page per sheet, each an image of the page at 288 dpi (lossless: Flate-compressed RGB where the browser
+     can compress, else JPEG) */
+  async function exportPdf() {
+    const S = 2, pages = await renderPages(S), objs = [], W = 612, Hh = 792;   // PDF points: 8.5 × 11 in
+    const deflate = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+    const images = [];
+    for (const cv of pages) {
+      if (window.CompressionStream) {
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, rgb = new Uint8Array(cv.width * cv.height * 3);
+        for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2]; }
+        images.push({ w: cv.width, h: cv.height, filter: 'FlateDecode', data: await deflate(rgb) });
+      } else images.push({ w: cv.width, h: cv.height, filter: 'DCTDecode', data: await canvasBytes(cv, 'image/jpeg', 0.95) });
+    }
+    // objects: 1 catalog, 2 pages, then per page: page, content, image
+    const n = images.length, kids = images.map((_, i) => `${3 + 3 * i} 0 R`).join(' ');
+    objs.push(utf8('<< /Type /Catalog /Pages 2 0 R >>'));
+    objs.push(utf8(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+    images.forEach((im, i) => {
+      const pg = 3 + 3 * i, content = utf8(`q ${W} 0 0 ${Hh} 0 0 cm /Im0 Do Q`);
+      objs.push(utf8(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${Hh}] /Resources << /XObject << /Im0 ${pg + 2} 0 R >> >> /Contents ${pg + 1} 0 R >>`));
+      objs.push(concat([utf8(`<< /Length ${content.length} >>\nstream\n`), content, utf8('\nendstream')]));
+      objs.push(concat([utf8(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${im.filter} /Length ${im.data.length} >>\nstream\n`), im.data, utf8('\nendstream')]));
+    });
+    const parts = [utf8('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')], offsets = [];
+    let pos = parts[0].length;
+    objs.forEach((o, i) => { const head = utf8(`${i + 1} 0 obj\n`), tail = utf8('\nendobj\n'); offsets.push(pos); parts.push(head, o, tail); pos += head.length + o.length + tail.length; });
+    parts.push(utf8(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+      `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF\n`));
+    download(new Blob([concat(parts)], { type: 'application/pdf' }), 'drawing.pdf');
+  }
+
+  /* Export Word: a .docx (a zip of XML parts) with no margins and each page as a full-sheet picture */
+  const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {                                            // [{name, data: Uint8Array}] → a stored (uncompressed) zip
+    const local = [], central = []; let off = 0;
+    const u16 = v => [v & 0xFF, (v >>> 8) & 0xFF], u32 = v => [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF];
+    for (const f of files) {
+      const name = utf8(f.name), crc = crc32(f.data), size = f.data.length;
+      const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(size), ...u32(size), ...u16(name.length), ...u16(0)];
+      const lh = concat([new Uint8Array([...u32(0x04034b50), ...common]), name, f.data]);
+      central.push(concat([new Uint8Array([...u32(0x02014b50), ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name]));
+      local.push(lh); off += lh.length;
+    }
+    const cd = concat(central);
+    return concat([...local, cd, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cd.length), ...u32(off), ...u16(0)])]);
+  }
+  async function exportDocx() {
+    const pages = await renderPages(2), files = [], EMU = 914400;
+    const cx = Math.round(8.5 * EMU), cy = Math.round(10.98 * EMU), cxFit = Math.round(cx * 10.98 / 11);   // a hair under a full sheet, so Word never spills a blank page
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const body = pages.map((_, i) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing>` +
+      `<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cxFit}" cy="${cy}"/><wp:docPr id="${i + 1}" name="Page ${i + 1}"/>` +
+      `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+      `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${i + 1}" name="page${i + 1}.png"/><pic:cNvPicPr/></pic:nvPicPr>` +
+      `<pic:blipFill><a:blip r:embed="rIdP${i + 1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+      `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cxFit}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`).join('');
+    const xml = str => utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + str);
+    files.push({ name: '[Content_Types].xml', data: xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>') });
+    files.push({ name: '_rels/.rels', data: xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>') });
+    files.push({ name: 'word/document.xml', data: xml(`<w:document xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}` +
+      `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`) });
+    files.push({ name: 'word/_rels/document.xml.rels', data: xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      pages.map((_, i) => `<Relationship Id="rIdP${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/page${i + 1}.png"/>`).join('') + '</Relationships>') });
+    for (let i = 0; i < pages.length; i++) files.push({ name: `word/media/page${i + 1}.png`, data: await canvasBytes(pages[i], 'image/png') });
+    download(new Blob([zip(files)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), 'drawing.docx');
+  }
+
   /* ---- the molecule dialog: type a name / CAS / SMILES, or draw it in the Sketcher and send it back */
   const refreshBoxes = () => items.forEach(i => { if (i instanceof MoleculeBox) i.refreshDisplay(); });
   function setOption(name, on) { SHOW[name] = !!on; store.set('draw.show', SHOW); refreshBoxes(); }
@@ -1124,12 +1279,14 @@
     go();
     if (!scroll.clientHeight && window.ResizeObserver) { const ro = new ResizeObserver(() => { if (scroll.clientHeight) { ro.disconnect(); go(); } }); ro.observe(scroll); }
   }
-  function clearAll() { stopEditing(); items.slice().forEach(removeItem); setMode('select'); }
+  function clearAll() { stopEditing(); items.slice().forEach(removeItem); setMode('select'); sceneW = PAGE_W; pageCount = 1; fitScene(); }
 
+  fitScene();
   setMode('select');
   window.Draw = {
     items, MoleculeBox, TextBox, ArrowItem, ElectronItem, setMode, addItem, removeItem, clearAll, select, clearSelection, deleteSelected, applyColor, exportPng, SHOW,
-    refreshBoxes, cloneItem, copySelected, paste, scrollToScene, ensureSceneHeight, textWidth, scroll, svg, BOND_LEN, TEXT_PX, FONT,
-    get mode() { return mode; }, get selection() { return [...sel]; }, get zoom() { return zoom; }, get sceneSize() { return { w: SCENE_W, h: sceneH }; },
+    refreshBoxes, cloneItem, copySelected, paste, scrollToScene, ensureSceneHeight, ensureSceneWidth, fitOnPage, addPage, usedPages, textWidth, scroll, svg, BOND_LEN, TEXT_PX, FONT,
+    printPages, exportPdf, exportDocx, renderPage, PAGE: { w: PAGE_W, h: PAGE_H, gap: PAGE_GAP, margin: PAGE_MARGIN, unitsPerIn: UNITS_PER_IN, top: pageTop },
+    get mode() { return mode; }, get selection() { return [...sel]; }, get zoom() { return zoom; }, get sceneSize() { return { w: sceneW, h: sceneHeight() }; }, get pageCount() { return pageCount; },
   };
 })();
