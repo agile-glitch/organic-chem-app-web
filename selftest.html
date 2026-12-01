@@ -11,8 +11,8 @@
 seconds it should say <b>PASS</b>. It loads RDKit.js and the knowledge base the way the Reactions page does and
 predicts three reactions whose products are known.</p>
 <div id="out">running…</div>
-<script src="js/rdkit_load.js"></script>
-<script src="js/rxnkb.js"></script>
+<script src="js/rdkit_load.js?v=1.2.1"></script>
+<script src="js/rxnkb.js?v=1.2.1"></script>
 <script>
   (async () => {
     const out = document.getElementById('out'), lines = [], say = s => { lines.push(s); out.textContent = lines.join('\n'); };

@@ -1,6 +1,8 @@
-/* The app's version, shown at the right end of the tab bar. Change the two values below when you publish a new version
-   (e.g. 1.0.0 -> 1.1.0 for new features, 1.0.1 for fixes) and the date; nothing else needs editing. */
-window.APP_VERSION = { version: '1.2.0', date: '2026-12-01' };
+/* The app's version, shown at the right end of the tab bar. To publish a new version run
+     python tools/set_version.py 1.1.3        (1.2.0 for new features, 1.1.3 for fixes; the date defaults to today)
+   which also puts ?v=<version> on every script and stylesheet the pages load, so browsers fetch the new files instead of
+   running old copies they kept. */
+window.APP_VERSION = { version: '1.2.1', date: '2026-12-01' };
 (() => {
   const v = window.APP_VERSION, el = document.getElementById('appVersion');
   if (!el) return;
