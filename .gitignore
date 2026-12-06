@@ -20,3 +20,5 @@ tools/namer_bench/out/
 tools/ring_parents/out/
 # npm install (Playwright for the browser checks)
 node_modules/
+# scratch output of the parity checks (tools/agilesynth_labels_export.js)
+build/

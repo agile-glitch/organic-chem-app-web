@@ -1034,6 +1034,43 @@
       { kind: 'base', id: "amidine (substituted or not)", smarts: "[NX2;!a;!$(N-[#7,#8]);!$(N-C=[O,S]);!$(N-S(=O)=O);!$(N-a)]=[CX3;!a](-[#6,#1])-[NX3;!$(N-C=[O,S]);!$(N-S(=O)=O);!$(N-a);!$(N-[#7,#8])]", value: 11.5 }
     ] };
   const extraValue = Object.fromEntries(SITE_RULES.extra.map(x => [x.id, x.value]));
+  /* AgileSynth's tables (data/agilesynth_labels.js, its labels/data/label_corrections.json applied as its
+     agiles_effects.corrected does): the fragment values it corrects, its site rules added (every match, so each of two
+     like atoms) with the groups each replaces at its site, and its checked rules of v0.27 (agilesynth: true). null
+     when that file is not loaded. */
+  let AS_TABLES;
+  function agileSynthTables() {
+    if (AS_TABLES !== undefined) return AS_TABLES;
+    const L = window.AGILESYNTH_LABELS, F0 = (window.REACTION_RULES || {}).fragments;
+    if (!L || !F0) return null;
+    const K = L.corrections, F = {};
+    for (const [id, f] of Object.entries(F0)) F[id] = Object.assign({}, f);
+    for (const c of K.fragments) if (F[c.fragment]) F[c.fragment][c.field] = c.value;
+    const baseYield = {};
+    for (const [k, v] of Object.entries(SITE_RULES.baseYield)) baseYield[k] = v.slice();
+    const yieldTo = (over, rid) => { (baseYield[over] = baseYield[over] || []); if (!baseYield[over].includes(rid)) baseYield[over].push(rid); };
+    const members = {}; Object.keys(K.groups).forEach(g => { members[g] = K.rules.filter(r => r.group === g).map(r => r.id); });
+    const value = Object.fromEntries(K.rules.map(r => [r.id, r.value]));
+    const extra = SITE_RULES.extra.slice();
+    for (const r of K.rules) {
+      extra.push({ kind: r.kind, id: r.id, smarts: r.smarts, value: r.value, every: true });
+      if (r.kind !== 'base') continue;
+      const g = r.group;
+      for (const x of (g ? K.groups[g].replaces : []).concat(r.replaces || [])) for (const over of members[x] || [x]) yieldTo(over, r.id);
+      for (const other of members[g] || []) if (value[other] < r.value) yieldTo(r.id, other);
+    }
+    const checked = L.checked.rules.map(r => ({ kind: r.kind, id: r.id, smarts: r.smarts, value: r.value, every: true, basis: r.basis }));
+    const SR = Object.assign({}, SITE_RULES, { baseYield, extra: extra.concat(checked) });
+    const basis = Object.fromEntries(K.rules.map(r => [r.id, r.basis]).concat(checked.map(r => [r.id, r.basis])));
+    AS_TABLES = { F, SR, extraValue: Object.fromEntries(SR.extra.map(x => [x.id, x.value])), notAcid: new Set(L.checked.notAcid),
+      far: L.checked.far, nearest: L.checked.nearest, basis, taft: K.taft };
+    return AS_TABLES;
+  }
+  // every match, not only unique atom sets (AgileSynth's every: true rules: each of two like atoms)
+  function allMatchesOf(mol, q) {
+    let r = null; try { r = JSON.parse(mol.get_substruct_matches(q, JSON.stringify({ uniquify: false, maxMatches: 10000 })) || '[]'); } catch (e) { r = null; }
+    return Array.isArray(r) ? r : (r && r.atoms ? [r] : []);
+  }
   const pkaQ = {}, pkaCache = new Map();
   const qmolOf = (R, sm) => { if (!(sm in pkaQ)) { try { pkaQ[sm] = R.get_qmol(sm); } catch (e) { pkaQ[sm] = null; } } return pkaQ[sm]; };
   const EL = { 1: 'H', 6: 'C', 7: 'N', 8: 'O', 9: 'F', 15: 'P', 16: 'S', 17: 'Cl', 35: 'Br', 53: 'I' };
@@ -1047,7 +1084,7 @@
   }
   /* the sites of an RDKit molecule, atom numbers in ITS order (the Molecule page labels its atoms with them); key =
      its canonical SMILES, for the measured values */
-  function pkaOfMol(R, m, key) {
+  function pkaOfMol(R, m, key, AS) {
     const out = { acid: [], base: [] };
     {
       const J = JSON.parse(m.get_json()).molecules[0], ext = (J.extensions || []).find(x => x.name === 'rdkitRepresentation') || {};
@@ -1057,11 +1094,12 @@
       (J.atoms || []).forEach((a, i) => { atoms[i].nb.forEach(j => { if (atoms[j].el === 'H') atoms[i].h++; }); });
       const aromatic = new Set(ext.aromaticAtoms || []), rings = ext.atomRings || [];
       const ringCount = new Map(); rings.forEach(r => r.forEach(i => ringCount.set(i, (ringCount.get(i) || 0) + 1)));
-      const F = (window.REACTION_RULES || {}).fragments || {};
+      const F = AS ? AS.F : (window.REACTION_RULES || {}).fragments || {};
       const sites = { acid: new Map(), base: new Map() };
-      const SR = SITE_RULES, acidVal = {};             // per site atom: {fragment: its value there}
+      const SR = AS ? AS.SR : SITE_RULES, acidVal = {};   // per site atom: {fragment: its value there}
+      const xValue = AS ? AS.extraValue : extraValue;
       for (const [fid, f] of Object.entries(F)) {
-        const marks = f.pKa != null && f.pKa <= 20 && !SR.noSite.has(fid), names = f.pKa != null && f.pKa > 20 && SR.alpha.has(fid);
+        const marks = f.pKa != null && f.pKa <= 20 && !SR.noSite.has(fid) && !(AS && AS.notAcid.has(fid)), names = f.pKa != null && f.pKa > 20 && SR.alpha.has(fid);
         if (!marks && !names && !(f.pKaH != null && f.pKaH >= 0)) continue;
         const q = qmolOf(R, f.smarts); if (!q) continue;
         for (const mt of matchesOf(m, q)) {
@@ -1084,12 +1122,20 @@
         }
       }
       for (const x of SR.extra) {                       // the site rules for groups no fragment describes
-        for (const mt of matchesOf(m, qmolOf(R, x.smarts))) {
+        const q = qmolOf(R, x.smarts); if (!q) continue;
+        for (const mt of x.every ? allMatchesOf(m, q) : matchesOf(m, q)) {
           const site = mt.atoms[0];
           if (x.kind === 'base' && atoms[site].chg !== 0) continue;
           const s_ = sites[x.kind].get(site) || { atom: site, fragments: [], typical: x.value };
           s_.fragments.push(x.id); sites[x.kind].set(site, s_);
           if (x.kind === 'acid') (acidVal[site] = acidVal[site] || {})[x.id] = x.value;
+        }
+      }
+      if (AS) {                                         // AgileSynth: an azole N–H whose ring has a pyridine-type N is no
+        for (const a of [...sites.base.keys()]) {        // base: the proton goes to that N (imidazole, pyrazole ...)
+          if (aromatic.has(a) && atoms[a].el === 'N' && atoms[a].h > 0 && atoms[a].chg === 0 && rings.some(r => r.includes(a) &&
+              r.some(j => j !== a && aromatic.has(j) && atoms[j].el === 'N' && atoms[j].h === 0 && atoms[j].chg === 0 && atoms[j].nb.length === 2)))
+            sites.base.delete(a);
         }
       }
       // each acid site's typical value: the most acidic of its fragments, the catch-all α-C–H one only when no specific one is there
@@ -1103,7 +1149,7 @@
       for (const s_ of sites.base.values()) {
         const ids = [...new Set(s_.fragments)];
         const use = ids.filter(id => !(SR.baseYield[id] || []).some(sp => ids.includes(sp)));
-        s_.typical = Math.max(...use.map(id => (id in extraValue ? extraValue[id] : F[id].pKaH)));
+        s_.typical = Math.max(...use.map(id => (id in xValue ? xValue[id] : F[id].pKaH)));
       }
       const hammett = fid => {                           // [{value|null, text, siteAtom}] per occurrence of the fragment's site
         const h = HAMMETT[fid], res = [];
@@ -1191,6 +1237,7 @@
       }
       // a measured pKaH below 0 is the protonation of a very weak base (C=O, ether: acetone -7.2), not a basic site here
       const groups = out.acid.concat(out.base), meas = measAcid.concat(M ? (M.base || []).filter(v => v >= 0) : []);
+      const measKind = measAcid.map(() => 'acid').concat(M ? (M.base || []).filter(v => v >= 0).map(() => 'base') : []);
       // one slot per atom: a group of equivalent sites (succinic acid's two COOH) takes as many measured values as atoms
       const all = groups.flatMap(g => g.atoms.map(() => g));
       if (meas.length && meas.length <= all.length) {
@@ -1202,25 +1249,49 @@
             for (let j = 0; j < all.length; j++) if (!used[j]) { used[j] = true; cur.push(j); perm(cur, used); cur.pop(); used[j] = false; }
           };
           perm([], []);
-          pairs = best.p.map((j, k) => [j, meas[k]]);
+          pairs = best.p.map((j, k) => [j, meas[k], measKind[k]]);
         } else {
-          const order = all.map((_, j) => j).sort((a, b) => all[a].pKa - all[b].pKa), ms = meas.slice().sort((a, b) => a - b);
-          pairs = ms.map((v, k) => [order[k], v]);
+          const order = all.map((_, j) => j).sort((a, b) => all[a].pKa - all[b].pKa), ks = meas.map((_, k) => k).sort((a, b) => meas[a] - meas[b]);
+          pairs = ks.map((k, t) => [order[t], meas[k], measKind[k]]);
+        }
+        const sure = new Map();
+        if (AS) {
+          /* AgileSynth: a value of the other kind only for a site within 6 units of it (the dataset files an amino
+             acid's under the other kind, but a pyrrole's C-protonation is no N–H's pKa); then the checks of its v0.27:
+             with as many atoms of a kind as values of it the value is surely that site's, else it went to the site
+             whose typical value is nearest, and is put on no atom when that is further than 6 units */
+          const isAcid = j => out.acid.includes(all[j]);
+          pairs = pairs.filter(([j, v, kd]) => (kd === 'acid') === isAcid(j) || Math.abs(all[j].pKa - v) <= 6);
+          const nAtoms = { acid: all.filter((g, j) => isAcid(j)).length, base: all.filter((g, j) => !isAcid(j)).length };
+          const nVals = { acid: measKind.filter(k => k === 'acid').length, base: measKind.filter(k => k === 'base').length };
+          const kept = []; out.unplaced = [];
+          for (const pr of pairs) {
+            const [j, v, kd] = pr, ok = (kd === 'acid') === isAcid(j) && nAtoms[kd] === nVals[kd];
+            sure.set(pr, ok);
+            if (!ok && Math.abs(all[j].pKa - v) > AS.far) { out.unplaced.push({ kind: kd, value: v }); continue; }
+            kept.push(pr);
+          }
+          pairs = kept;
         }
         const got = new Map();
-        for (const [j, v] of pairs) { const g = all[j]; if (!got.has(g)) got.set(g, []); got.get(g).push(v); }
-        for (const [g, vals] of got) {
-          vals.sort((a, b) => out.base.includes(g) ? b - a : a - b);
+        for (const pr of pairs) { const g = all[pr[0]]; if (!got.has(g)) got.set(g, []); got.get(g).push([pr[1], sure.has(pr) ? sure.get(pr) : true]); }
+        for (const [g, vv] of got) {
+          vv.sort((a, b) => out.base.includes(g) ? b[0] - a[0] : a[0] - b[0]);
+          const vals = vv.map(x => x[0]);
+          if (AS && !vv[0][1]) g.nearest = true;
           const before = (g.source.startsWith('estimated') ? 'the estimate was ' : 'the typical value was ') + g.pKa;
-          g.source = 'measured (IUPAC Digitized pKa Dataset)' + (Math.abs(vals[0] - g.pKa) > 0.005 ? `; ${before}` : '') + vals.slice(1).map(v => `; then ${v} for the next equivalent site`).join('');
+          g.source = 'measured (IUPAC Digitized pKa Dataset)' + (g.nearest ? '; the dataset does not say which atom, so it is put on the site whose typical value is nearest' : '')
+            + (Math.abs(vals[0] - g.pKa) > 0.005 ? `; ${before}` : '') + vals.slice(1).map(v => `; then ${v} for the next equivalent site`).join('');
           g.pKa = vals[0];
         }
       } else if (meas.length) groups.forEach(s_ => { s_.source += `; the molecule has ${meas.length} measured values for ${all.length} site(s), not assigned`; });
-      if (hydrate) out.acid.push(hydrate);
+      if (hydrate) { if (AS) hydrate.hydrate = true; out.acid.push(hydrate); }
     }
     return out;
   }
-  window.MoleculePka = { forMol: (R, M) => { try { return pkaOfMol(R, M, M.get_smiles()); } catch (e) { return null; } } };   // the Molecule page
+  /* the Molecule page: AgileCHEM's own sites and values, or AgileSynth's (forMol(R, M, true)) */
+  window.MoleculePka = { forMol: (R, M, agilesynth) => {
+    try { const AS = agilesynth ? agileSynthTables() : null; return agilesynth && !AS ? null : pkaOfMol(R, M, M.get_smiles(), AS); } catch (e) { return null; } } };
   /* ---- Steric and electronic effects of each fragment IN ITS MOLECULE (tools/effects.py computes the same) ----
      Each fragment occurrence is read at its reacting atom: the C of a C=O / C=N / C≡N; else a C carrying a halogen;
      else an N, O or S (one with an H first); else a C of a C=C / C≡C; else the first atom of the match.
@@ -1253,8 +1324,10 @@
   ];
   // a carbon group not in the table: Es estimated from its branching (sigma* left out: it depends on what the group carries)
   const TAFT_BRANCH = { 2: ['a CH2R group (Es taken as n-propyl)', -0.36], 3: ['a CHR2 group (Es taken as isopropyl)', -0.47], 4: ['a CR3 group (Es taken as tert-butyl)', -1.54] };
-  function effectsOfMol(R, m, record) {
+  function effectsOfMol(R, m, record, AS) {
     const RR = window.REACTION_RULES || {}, F = RR.fragments || {};
+    // AgileSynth's Taft Es where it corrects AgileCHEM's table (phenyl −2.58, Hansch & Leo 1979 on Taft's scale)
+    const TAFT_ = AS ? TAFT.map(row => { const c = AS.taft.find(x => x.row === row[0]); return c ? [row[0], row[1], row[2], c.Es] : row; }) : TAFT;
     const A = record.atoms, n = record.n;
     const bondOrder = (i, j) => { const e = A[i].neighbours.find(x => x.atom === j); return e ? (e.aromatic ? 1.5 : e.order) : 0; };
     const heavy = i => A[i].neighbours.filter(x => x.atom < n && !A[x.atom].isH).map(x => x.atom);
@@ -1313,7 +1386,7 @@
       return { charge: a.gasteiger, sigma, conjugated: conj, text: parts.join('; ') };
     };
     const tmatch = new Map();                         // TAFT index -> set of first atoms, computed once per molecule
-    const firstAtoms = k => { if (!tmatch.has(k)) { const q = qmolOf(R, TAFT[k][1]); tmatch.set(k, new Set(q ? matchesOf(m, q).map(mt => mt.atoms[0]) : [])); } return tmatch.get(k); };
+    const firstAtoms = k => { if (!tmatch.has(k)) { const q = qmolOf(R, TAFT_[k][1]); tmatch.set(k, new Set(q ? matchesOf(m, q).map(mt => mt.atoms[0]) : [])); } return tmatch.get(k); };
     const fmt = v => (v >= 0 ? '+' : '') + v.toFixed(2);
     const f0 = v => fmt(v).replace('+0.00', '0.00');
     const taft = x => {                               // the groups on the reacting atom, not counting its own ring or a =O/=S partner
@@ -1323,7 +1396,7 @@
         if (['O', 'S'].includes(A[j].el) && bondOrder(x, j) === 2) continue;
         if (xr.some(r => r.includes(j))) continue;
         let hit = null;
-        for (let k = 0; k < TAFT.length; k++) if (firstAtoms(k).has(j)) { hit = [TAFT[k][0], TAFT[k][2], TAFT[k][3], false]; break; }
+        for (let k = 0; k < TAFT_.length; k++) if (firstAtoms(k).has(j)) { hit = [TAFT_[k][0], TAFT_[k][2], TAFT_[k][3], false]; break; }
         if (!hit && A[j].el === 'C' && !A[j].aromatic && A[j].neighbours.every(e => !e.aromatic && e.order === 1) && TAFT_BRANCH[heavy(j).length]) {
           const [nm, es] = TAFT_BRANCH[heavy(j).length]; hit = [nm, null, es, true];
         }
@@ -1361,7 +1434,8 @@
     effectsCache.set(smiles, out);
     return out;
   }
-  window.MoleculeEffects = { forMol: (R, M, record) => { try { return effectsOfMol(R, M, record); } catch (e) { return null; } } };   // the Molecule page
+  window.MoleculeEffects = { forMol: (R, M, record, agilesynth) => {     // the Molecule page (agilesynth: AgileSynth's Taft table)
+    try { const AS = agilesynth ? agileSynthTables() : null; return effectsOfMol(R, M, record, AS); } catch (e) { return null; } } };
 
   /* the pKa of a fragment in a given molecule ('acid': its acidic H; 'base': its protonated form), or null */
   function fragmentPkaIn(R, smiles, fid, kind) {
