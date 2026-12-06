@@ -11,6 +11,8 @@ const MODES = ['cip', 'hybridization', 'formal', 'partial', 'oxidation', 'lonepa
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.location().url || '')) errs.push(m.text()); });
   await p.goto(base + '#mol', { waitUntil: 'load' });
   await p.waitForFunction(() => window.MolView && window.MolCode, null, { timeout: 30000 });
+  // AGILES codes store AgileCHEM's own labels (the Molecule tab shows AgileSynth's by default): compare those
+  await p.selectOption('#molLabelSrc', 'agilechem');
   const show = async text => { await p.locator('#molInput').fill(text); await p.locator('#molShow').click(); await p.waitForFunction(() => { const S = MolView._debug.state; return S.cs && S.cs.record && !document.querySelector('#molStatus:not([hidden]) .mv-spin'); }, null, { timeout: 60000 }); };
   // the labels drawn in the 2D view for each mode: {mode: [[atom, text], ...]}
   const drawn = () => p.evaluate(async modes => {
@@ -74,6 +76,10 @@ const MODES = ['cip', 'hybridization', 'formal', 'partial', 'oxidation', 'lonepa
   const pk = await p.evaluate(() => { const sel = document.getElementById('molLabels'); sel.value = 'pka'; sel.dispatchEvent(new Event('change'));
     return [...document.querySelectorAll('#mol2d .mv-2d-notes text')].map(t => t.textContent); });
   check('the code\'s changed label is drawn', pk.includes('pKa 99'), pk);
+  await p.selectOption('#molLabelSrc', 'agilesynth');
+  const pk2 = await p.evaluate(() => [...document.querySelectorAll('#mol2d .mv-2d-notes text')].map(t => t.textContent));
+  check('with AgileSynth\'s labels chosen, a code still shows its own', pk2.includes('pKa 99'), pk2);
+  await p.selectOption('#molLabelSrc', 'agilechem');
   check('banner lists the difference', /1 of them differ.*pKa on C1: code “pKa 99”, this version “pKa 25”/.test(await p.textContent('#molBanners')), await p.textContent('#molBanners'));
 
   // a code whose InChIKey is not its structure's says so

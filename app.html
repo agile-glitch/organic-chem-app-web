@@ -18,6 +18,7 @@
     <button class="tab" data-page="simulate">Simulate</button>
     <button class="tab" data-page="possib">Possibilities</button>
     <button class="tab" data-page="valid">Validation</button>
+    <button class="tab" data-page="knowledge">Tables</button>
     <a class="tab" href="credits.html" target="_blank" rel="noopener">Credits</a>
     <span class="app-version" id="appVersion"></span>
   </nav>
@@ -101,9 +102,11 @@
                 <select id="molLabels">
                   <option value="none">none</option><option value="element">element</option><option value="index">atom number</option>
                   <option value="cip">R/S and E/Z</option><option value="hybridization">hybridization</option><option value="formal">formal charge</option>
-                  <option value="partial">partial charge</option><option value="oxidation">oxidation state</option><option value="lonepairs">lone pairs</option><option value="angles">bond angles</option><option value="pka">pKa</option><option value="steric">steric</option><option value="electronic">electronic</option><option value="taft">Taft σ* / Es</option>
+                  <option value="partial">partial charge</option><option value="oxidation">oxidation state</option><option value="lonepairs">lone pairs</option><option value="angles">bond angles</option><option value="pka">pKa</option><option value="steric">steric</option><option value="electronic">electronic</option><option value="taft">Taft σ* / Es</option><option value="estate">E-state (Kier–Hall)</option>
                   <option value="electrons">electrons (lone pairs as dots)</option>
                 </select></label>
+              <label class="mv-ctl"><span class="lbl">from</span>
+                <select id="molLabelSrc" title="Whose labels: AgileSynth's (its corrected pKa and Taft tables, oxidation states on Allen's scale, the 0–100 steric hindrance number) or AgileCHEM's own. AGILES codes always store AgileCHEM's."><option value="agilesynth">AgileSynth</option><option value="agilechem">AgileCHEM's own</option></select></label>
               <button id="molSpin" class="mv-toggle mv-3d-only" aria-pressed="false" title="Turn the model slowly (Space while the model has focus)">Spin</button>
               <label class="mv-ctl mv-3d-only"><span class="lbl">Surface</span>
                 <select id="molSurface"><option value="none">none</option><option value="plain">van der Waals</option><option value="potential">vdW + potential</option></select></label>
@@ -212,6 +215,16 @@
         </div>
       </div>
     </section>
+    <section class="page" id="page-knowledge">
+      <div class="kb">
+        <h2 style="margin-top:0">Reference tables <small>the chemistry, biochemistry and medicine tables AgileSynth reads</small></h2>
+        <p id="kbAbout" class="hint"></p>
+        <div class="kb-body">
+          <div class="kb-side"><input id="kbFind" type="search" placeholder="find a table (name, contents, column)"><div id="kbList"></div></div>
+          <div id="kbTable" class="kb-main"></div>
+        </div>
+      </div>
+    </section>
     <section class="page" id="page-valid">
       <div class="valid">
         <h2 style="margin-top:0">How accurate is the reaction engine? <small>measured against recorded reactions, not claimed</small></h2>
@@ -297,13 +310,17 @@
   <script src="js/pubchem3d.js?v=1.2.1"></script>
   <script src="js/litref.js?v=1.2.1"></script>
   <script src="js/pclib.js?v=1.2.1"></script>
+  <script src="js/ag4_index.js?v=1.2.1"></script>   <!-- the AgileCHEM library, all 4,735,254 entries (AgileSynth's AG4 index, data/ag4/) -->
   <script src="js/rc_route.js?v=1.2.1"></script>
   <script src="data/lab_experiments.js?v=1.2.1"></script>
   <script src="js/lab3d.js?v=1.2.1"></script>
   <script src="js/sim_lit.js?v=1.2.1"></script>
   <script src="js/simulate.js?v=1.2.1"></script>
+  <script src="data/agilesynth_labels.js?v=1.2.1"></script>   <!-- AgileSynth's label tables (tools/agilesynth_import.py) -->
+  <script src="js/agilesynth_labels.js?v=1.2.1"></script>
   <script src="js/mol_code.js?v=1.2.1"></script>
   <script src="js/molview.js?v=1.2.1"></script>
+  <script src="js/knowledge.js?v=1.2.1"></script>   <!-- the Tables page (data/knowledge/, from AgileSynth) -->
   <script src="js/version.js?v=1.2.1"></script>
   <script src="js/gate.js?v=1.2.1"></script>
   <script src="js/app.js?v=1.2.1"></script>

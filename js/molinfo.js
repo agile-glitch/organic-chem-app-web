@@ -576,7 +576,23 @@
 
   // Oxidation state of an atom (element z, formal charge chg) from its neighbours [{z, order}] (order may be a Kekulé
   // average); scale 'pauling' (shown) or 'allen' (only to state what the IUPAC 2016 scale would give).
+  /* AgileSynth's oxidation states (js/agilesynth_labels.js): Allen's scale as AgileSynth tables it (Karen 2015, which
+     has the transition metals too), Pauling's for a pair it lacks (agiles_labels.oxidation_value) */
+  function oxidationAgileSynth(z, chg, nbrs) {
+    const AL = (window.AGILESYNTH_LABELS || {}).allen || {}, A = x => (AL[SYM(x)] != null ? AL[SYM(x)] : null);
+    if (EN(z) == null && A(z) == null) return null;
+    let os = chg;
+    for (const { z: zn, order } of nbrs) {
+      if (zn === z) continue;
+      const useA = A(z) != null && A(zn) != null, e1 = useA ? A(z) : EN(z), e2 = useA ? A(zn) : EN(zn);
+      if (e1 == null || e2 == null) return null;
+      const d = e2 - e1;
+      os += d > 0 ? order : d < 0 ? -order : 0;
+    }
+    return { value: Math.round(os * 1e6) / 1e6, borderline: [] };
+  }
   function oxidationFrom(z, chg, nbrs, scale) {
+    if (scale === 'agilesynth') return oxidationAgileSynth(z, chg, nbrs);
     const en = scale === 'allen' ? ALLEN : EN;
     if (en(z) == null) return null;
     let os = chg; const borderline = new Map();
@@ -1593,6 +1609,7 @@
         hybridization: hybridizationInfo(a, H), rdkitHybridization: rdHyb[i],
         oxidationState: kekBlocked ? { value: null, text: '—', flag: null, note: 'not computed: more than 200,000 Kekulé structures to average over', structures: null, borderline: [] }
           : withAsDrawn(oxidationInfo(a.z, a.chg, os, kek.structuresAt(i), () => oxidationFrom(a.z, a.chg, neighbourOrders(g, i, kek), 'allen'), nH(g, i)), osAsDrawn.has(i)),
+        oxidationAS: kekBlocked ? null : oxidationText(oxidationFrom(a.z, a.chg, neighbourOrders(g, i, kek), 'agilesynth')),
         gasteiger: gast.ok ? gast.q[i] : null,
         en: e.en != null ? e.en : null, enAllen: e.enAllen != null ? e.enAllen : null, rcov: e.rcov != null ? e.rcov : null,
         rvdw: e.rvdw != null ? e.rvdw : null, mass: a.iso && isoMass.get(a.z + ':' + a.iso) ? isoMass.get(a.z + ':' + a.iso) : atomMass(a.z, a.iso), name: e.name,
@@ -1610,6 +1627,7 @@
           note: 'not hybridized: hydrogen bonds with its 1s orbital', hypervalent: false, terminal: false },
         rdkitHybridization: 'S',
         oxidationState: oxidationInfo(1, 0, os, 1, () => oxidationFrom(1, 0, [{ z: zp, order: 1 }], 'allen')),
+        oxidationAS: oxidationText(oxidationFrom(1, 0, [{ z: zp, order: 1 }], 'agilesynth')),
         gasteiger: gast.ok ? gast.hq[p] / g.atoms[p].hs : null,
         en: H.en, enAllen: H.enAllen != null ? H.enAllen : null, rcov: H.rcov, rvdw: H.rvdw, mass: H.aw, name: H.name,
       });
@@ -1877,6 +1895,8 @@
     return { label, qualifier, promoted: H.promoted || null, basis: H.promoted || H.note || null, note,
       hypervalent: !!H.hypervalent, terminal: !!H.terminal };
   }
+  // the label text of an oxidationFrom result ('' for none), as oxidationInfo writes it
+  const oxidationText = os => (!os || os.value === null ? '' : Number.isInteger(os.value) ? intSigned(os.value) : (os.value > 0 ? '+' : MINUS) + trimNum(Math.abs(os.value), 2));
   function oxidationInfo(z, chg, os, structures, allenFn, nHbonds) {   // nHbonds: bonds from this atom to H
     if (!os) return { value: null, text: '—', flag: null, note: 'no electronegativity for this element or a neighbour', structures, borderline: [] };
     const v = os.value;
@@ -2795,6 +2815,7 @@
       case 'formal': return A.map(a => chargeLabel(a.charge));
       case 'partial': return A.map(a => (a.gasteiger === null ? '' : signed(a.gasteiger, 2)));
       case 'oxidation': return A.map(a => (a.oxidationState.value === null ? '' : a.oxidationState.text));
+      case 'oxidationAS': return A.map(a => a.oxidationAS || '');
       case 'lonepairs': return A.map(a => (a.isH || a.lonePairs === null ? '' : String(a.lonePairs)));
       default: return A.map(() => '');
     }

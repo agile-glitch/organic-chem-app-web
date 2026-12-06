@@ -66,7 +66,8 @@
     pka: 'pKa of each acidic site and pKaH of each basic site, in THIS molecule',
     steric: 'steric crowding at the reacting atom of each fragment, in THIS molecule (open / mod. hindered = moderately hindered / hindered / v. hindered = very hindered; hover an atom for the full words)',
     electronic: 'electronic effects at the reacting atom of each fragment, in THIS molecule (partial charge, ring Σσ, conjugation)',
-    taft: 'Taft parameters of the groups on the reacting atom of each fragment, in THIS molecule, shown as Σσ*/Es: Σσ* (polar, > 0 pulls electrons, < 0 pushes) / Es of the bulkiest group (steric, more negative = bulkier); CH3 = 0 for both, – = no value' };
+    taft: 'Taft parameters of the groups on the reacting atom of each fragment, in THIS molecule, shown as Σσ*/Es: Σσ* (polar, > 0 pulls electrons, < 0 pushes) / Es of the bulkiest group (steric, more negative = bulkier); CH3 = 0 for both, – = no value',
+    estate: 'E-state (Kier–Hall electrotopological state) of each non-H atom, 3 decimals' };
 
   /* ================================================================ state */
   const S = {
@@ -82,7 +83,8 @@
     info: null,            // how the input was read: {source, via, matched, warn, notes: [{kind, html}]}
     mols: [],              // RDKit objects owned by the current input (deleted when the next one is shown)
     full: null, comps: [], cs: null, combined: null,
-    view: '2d', showH2d: false, showH3d: true, labels: 'none', style: 'ballstick', surface: 'none', spin: false,
+    view: '2d', showH2d: false, showH3d: true, labels: 'none',
+    labelSrc: (() => { try { return localStorage.getItem('agilechem.labelSrc') || 'agilesynth'; } catch (e) { return 'agilesynth'; } })(), style: 'ballstick', surface: 'none', spin: false,
     measureN: 0, picks: [], measures: [], sel: null, group: null, notesOpen: false,
     sort: { atoms: { key: 'i', dir: 1 }, bonds: { key: 'k', dir: 1 } },
   };
@@ -357,7 +359,16 @@
         const r = await window.PCLib.resolve(text);
         if (req !== S.req) return { ok: false, error: 'superseded by a newer request' };
         if (r.ok) { restoreStatus(); return loadResolved(r.smiles, r.note); }
+        // the AgileCHEM library as AgileSynth holds it (js/ag4_index.js): all 4,735,254 entries, by name, InChIKey,
+        // CAS number, ChEBI, ChEMBL, PubChem or UniProt id
+        const a = await ag4Resolve(text);
+        if (req !== S.req) return { ok: false, error: 'superseded by a newer request' };
+        if (a) { restoreStatus(); return a; }
         if (r.choices) { restoreStatus(); showChoices(r, text); return { ok: false, error: r.error }; }
+      } else if (lookupable(text) && !opts.noFallback) {
+        const a = await ag4Resolve(text);
+        if (req !== S.req) return { ok: false, error: 'superseded by a newer request' };
+        if (a) { restoreStatus(); return a; }
       }
       // the molecule on screen stays, with its 3D build and its status line: only this request failed
       restoreStatus();
@@ -447,6 +458,10 @@
       cs.record = MI.analyse(S.R, M);
       cs.pka = window.MoleculePka ? window.MoleculePka.forMol(S.R, M) : null;   // js/reactions.js: measured, estimated or typical
       cs.effects = window.MoleculeEffects ? window.MoleculeEffects.forMol(S.R, M, cs.record) : null;   // steric / electronic per fragment
+      // AgileSynth's (js/agilesynth_labels.js): its corrected pKa tables and checked placement, its Taft table
+      cs.pkaAS = window.MoleculePka && window.AGILESYNTH_LABELS ? window.MoleculePka.forMol(S.R, M, true) : null;
+      cs.effectsAS = window.MoleculeEffects && window.AGILESYNTH_LABELS ? window.MoleculeEffects.forMol(S.R, M, cs.record, true) : null;
+      cs.estate = null; cs.stericAS = null;
       attachCode(cs);
       if (S.typed) {   // "Location in SMILES" shows the SMILES as typed: this component's atom j is typed atom typedAtoms[j]
         const at = cs.record.atoms.slice(0, cs.record.n).map((x, j) => S.typed.at[cs.typedAtoms ? cs.typedAtoms[j] : j] || null);
@@ -965,7 +980,7 @@
     if (S.view === '3d') setStatus(B.statusText, !final);
     displayConformer(cs, first);
     renderAll();
-    if (S.labels === 'angles') renderLabels();       // the angles are measured on this conformer
+    if (S.labels === 'angles' || (S.labels === 'steric' && asOn())) renderLabels();   // measured on a conformer
   }
 
   function currentConf(cs) {
@@ -1252,20 +1267,21 @@
   }
   /* 'pKa' labels: the acidic atom of each acidic site "pKa 7.15", the basic atom of each basic site "pKaH 4.6" (sites,
      values and sources from js/reactions.js moleculePkas: measured IUPAC value, Hammett estimate or typical value) */
-  function pkaLabels(cs) {
+  function pkaLabels(cs, P) {
     const N = cs.record.atoms.length, out = new Array(N).fill('');
-    if (!cs.pka) return out;
-    for (const s_ of cs.pka.acid) for (const a of s_.atoms || [s_.atom]) if (a < N) out[a] = 'pKa ' + String(s_.pKa).replace('-', '−');
-    for (const s_ of cs.pka.base) for (const a of s_.atoms || [s_.atom]) if (a < N) out[a] = (out[a] ? out[a] + ' / ' : '') + 'pKaH ' + String(s_.pKa).replace('-', '−');
+    P = P || cs.pka;
+    if (!P) return out;
+    for (const s_ of P.acid) for (const a of s_.atoms || [s_.atom]) if (a < N) out[a] = 'pKa ' + String(s_.pKa).replace('-', '−') + (s_.hydrate ? ' (hydrate)' : '');
+    for (const s_ of P.base) for (const a of s_.atoms || [s_.atom]) if (a < N) out[a] = (out[a] ? out[a] + ' / ' : '') + 'pKaH ' + String(s_.pKa).replace('-', '−');
     return out;
   }
   /* 'Steric' / 'Electronic' labels: on each fragment's reacting atom (js/reactions.js effectsOfMol). The steric words are
      shortened on the drawing (the hover card keeps them whole): "moderately hindered" is 2.4 bonds wide and was left out
      for want of room more often than any other label */
   const STERIC_SHORT = { 'moderately hindered': 'mod. hindered', 'very hindered': 'v. hindered' };
-  function effectLabels(cs, kind) {
+  function effectLabels(cs, kind, E) {
     const N = cs.record.atoms.length, out = new Array(N).fill('');
-    for (const e of cs.effects || []) {
+    for (const e of E || cs.effects || []) {
       if (e.fragment === 'F009' || e.atom >= N || out[e.atom]) continue;
       if (kind === 'taft') {
         const t = e.taft || {}, sg = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
@@ -1281,14 +1297,52 @@
   function liveLabels(cs, mode) {
     return mode === 'pka' ? pkaLabels(cs) : mode === 'steric' || mode === 'electronic' || mode === 'taft' ? effectLabels(cs, mode) : MI.labelsFor(cs.record, mode);
   }
-  /* the labels drawn: a molecule code's own when the input brought one (the code is the record of what was shown when it
-     was made; where this version works a label out differently, the banner lists it), else this version's */
+  /* the labels of AgileCHEM's own rules: a molecule code's own when the input brought one (the code is the record of what
+     was shown when it was made; where this version works a label out differently, the banner lists it), else this
+     version's. AGILES1 codes are written with these (codeRecord), so the code format does not change. */
   function labelTexts(cs, mode) {
     const stored = cs.code && cs.code.labels[mode];
     return stored ? stored.slice() : liveLabels(cs, mode);
   }
+  /* ---- AgileSynth's labels (js/agilesynth_labels.js), shown by default: the label source menu picks
+     'agilesynth' or 'agilechem' (kept in this browser) */
+  const AS_MODES = new Set(['oxidation', 'pka', 'steric', 'taft', 'estate']);   // where AgileSynth's differ from AgileCHEM's
+  const asOn = () => S.labelSrc === 'agilesynth' && !!window.ASLabels && !!window.AGILESYNTH_LABELS;
+  // the lowest-energy MMFF94 conformer (AgileSynth measures on its lowest-energy MMFF94 shape), else the one shown
+  function stericConf(cs) {
+    const B = cs.b3d;
+    if (!B) return null;
+    return B.confs.find(c => c.source === 'OpenChemLib' && c.rank === 1 && c.optimised) || currentConf(cs);
+  }
+  function stericAS(cs) {
+    const c = stericConf(cs);
+    if (!c) { modelFor2D(cs); return null; }       // built in the background; the labels are drawn again when it is there
+    if (!cs.stericAS || cs.stericAS.key !== c.key || cs.stericAS.coords !== c.coords) {
+      cs.stericAS = Object.assign(window.ASLabels.steric(cs.record, c.coords), { key: c.key, coords: c.coords, source: c.source, rank: c.rank });
+    }
+    return cs.stericAS;
+  }
+  function agileSynthLabels(cs, mode) {
+    const r = cs.record, N = r.atoms.length;
+    if (mode === 'oxidation') return MI.labelsFor(r, 'oxidationAS');
+    if (mode === 'pka') return pkaLabels(cs, cs.pkaAS);
+    if (mode === 'taft') return effectLabels(cs, 'taft', cs.effectsAS);
+    if (mode === 'estate') { if (!cs.estate) cs.estate = window.ASLabels.estate(r); return cs.estate.text.slice(); }
+    if (mode === 'steric') {
+      const st = stericAS(cs);
+      if (!st) return new Array(N).fill('');
+      return st.values.map((v, i) => (r.atoms[i].isH ? '' : v == null ? '–' : window.ASLabels.stericText(v)));
+    }
+    return labelTexts(cs, mode);
+  }
+  // the labels drawn: AgileSynth's, or AgileCHEM's own (labelTexts)
+  function shownLabels(cs, mode) {
+    if (cs.code && cs.code.labels[mode]) return cs.code.labels[mode].slice();   // a molecule code's own (AgileCHEM's, as stored)
+    if (mode === 'estate') return window.ASLabels ? agileSynthLabels(cs, mode) : new Array(cs.record.atoms.length).fill('');
+    return asOn() && AS_MODES.has(mode) ? agileSynthLabels(cs, mode) : labelTexts(cs, mode);
+  }
   const CODE_MODE_NAME = { cip: 'R/S', hybridization: 'hybridization', formal: 'formal charge', partial: 'partial charge', oxidation: 'oxidation state',
-    lonepairs: 'lone pairs', pka: 'pKa', steric: 'steric', electronic: 'electronic', taft: 'Taft σ*/Es' };
+    lonepairs: 'lone pairs', pka: 'pKa', steric: 'steric', electronic: 'electronic', taft: 'Taft σ*/Es', estate: 'E-state' };
   /* a molecule code read with the input → cs.code (its labels, in record order) and cs.codeNote (the banner). Only for
      an input of one molecule whose atoms are the code's: a code is written for one molecule. */
   function attachCode(cs) {
@@ -1351,12 +1405,12 @@
       return;
     }
     if (S.labels === 'none' || S.labels === 'electrons') { v2.setAnnotations(null); return; }
-    v2.setAnnotations(labelTexts(S.cs, S.labels).slice(0, v2info.N));
+    v2.setAnnotations(shownLabels(S.cs, S.labels).slice(0, v2info.N));
   }
   function applyLabels3D() {
     if (!v3 || v3cs !== S.cs || !S.cs) return;
     v3.setElectrons(S.labels === 'electrons' ? lonePairCounts(S.cs) : null);
-    v3.setLabels(S.labels === 'none' || S.labels === 'electrons' || S.labels === 'angles' ? null : labelTexts(S.cs, S.labels));
+    v3.setLabels(S.labels === 'none' || S.labels === 'electrons' || S.labels === 'angles' ? null : shownLabels(S.cs, S.labels));
   }
   function renderLabels() { applyLabels2D(); applyLabels3D(); applyMeasures(); renderFoot(); }
 
@@ -1486,6 +1540,94 @@
       return r;
     });
   }
+  /* a name or id found in the AG4 index (js/ag4_index.js) → the molecule shown (a promise of showMolecule's answer), or
+     null. One entry with a structure: shown. Several: the user chooses. None, or none with a structure: null. */
+  async function ag4Resolve(text) {
+    if (!window.AG4) return null;
+    setStatus('Searching the AgileCHEM library (4,735,254 entries)…', true);
+    let hits;
+    try { hits = await window.AG4.find(text); } catch (e) { return null; }
+    hits = hits.filter(h => h.smiles);
+    if (!hits.length) return null;
+    const label = h => `From the AgileCHEM library (AgileSynth's AG4 index): entry ${h.id}, ${h.name}${h.formula ? ' (' + h.formula + ')' : ''}.`;
+    if (hits.length === 1) return loadResolved(hits[0].smiles, label(hits[0]));
+    // a drug's name also files its salts and mixtures: the one entry under exactly that name that is a single
+    // molecule (the lowest entry number of those) is the compound meant; the others are named in the note
+    const nm = s => s.trim().toLowerCase().replace(/\s+/g, ' '), q = nm(text);
+    const own = hits.filter(h => nm(h.name) === q && !h.smiles.includes('.')).sort((a, b) => a.id - b.id);
+    if (own.length) return loadResolved(own[0].smiles, label(own[0]) + ` ${hits.length - 1} other ${hits.length === 2 ? 'entry is' : 'entries are'} filed under this name (salts, mixtures, labelled forms).`);
+    showChoices({ error: `${hits.length} entries of the AgileCHEM library are filed under “${text}”:`, src: 'the AgileCHEM library',
+      choices: hits.map(h => ({ title: h.name + ' (entry ' + h.id + ')', formula: h.formula, smiles: h.smiles, note: label(h) })) }, text);
+    return { ok: false, error: 'several entries: choose one' };
+  }
+  /* the AG4 index entries of the molecule shown (by its InChIKey), for its section: cached per key, the section redrawn
+     when they arrive */
+  function ag4Entries(key) {
+    S.ag4 = S.ag4 || new Map();
+    if (!key || !window.AG4) return null;
+    if (!S.ag4.has(key)) {
+      S.ag4.set(key, 'pending');
+      window.AG4.byInchikey(key).then(es => { S.ag4.set(key, es); if (S.cs && S.cs.record && S.cs.record.inchikey === key) renderSections(); })
+        .catch(e => { S.ag4.set(key, { error: e.message }); });
+    }
+    return S.ag4.get(key);
+  }
+  function ag4SectionHTML(r) {
+    const es = ag4Entries(r.inchikey);
+    if (es === null) return '';
+    let body;
+    if (es === 'pending') body = '<p class="mv-dim">Looking it up among the 4,735,254 entries…</p>';
+    else if (es.error) body = `<p class="mv-dim">The AgileCHEM library could not be read here: ${esc(es.error)}</p>`;
+    else if (!es.length) body = '<p class="mv-dim">Not among the 4,735,254 entries of the AgileCHEM library (by InChIKey, nor by its first block).</p>';
+    else body = es.slice(0, 8).map(e => {
+      const exact = e.inchikey === r.inchikey;
+      const ids = [e.cas && 'CAS ' + e.cas, e.chebi, e.chembl, e.pubchem && 'PubChem CID ' + e.pubchem, e.uniprot && 'UniProt ' + e.uniprot].filter(Boolean);
+      return `<div class="mv-ag4"><b>${esc(e.name)}</b> <span class="mv-dim">entry ${e.id}${exact ? '' : ' · same skeleton, other stereo or isotopes'}</span>`
+        + `<div class="mv-dim">${esc(e.kind)}${e.formula ? ' · ' + esc(e.formula) : ''}</div>`
+        + (ids.length ? `<div>${ids.map(esc).join(' · ')}</div>` : '')
+        + (e.also.length ? `<div class="mv-dim">Also called: ${e.also.slice(0, 8).map(esc).join('; ')}${e.also.length > 8 ? ' …' : ''}</div>` : '') + '</div>';
+    }).join('') + (es.length > 8 ? `<p class="mv-dim">and ${es.length - 8} more</p>` : '');
+    const t = 'AgileCHEM library (AG4 index)';
+    return `<details class="mv-sec"${S.closed.has(t) ? '' : ' open'}><summary>${t}</summary>${body}</details>`;
+  }
+  /* how the labels drawn are worked out and checked: AgileSynth's own account (labels/data/label_validation.json, in
+     data/agilesynth_labels.js), for the label type chosen */
+  const AS_DIFFERS = { oxidation: 'AgileCHEM\'s own oxidation states use Pauling electronegativities (AgileSynth: Allen, Pauling where Allen has none).',
+    pka: 'AgileCHEM\'s own pKa labels use its rule table as it is, without AgileSynth\'s corrections and checked rules.',
+    steric: 'AgileCHEM\'s own steric label is a word from the number of heavy neighbours, not the 0–100 buried volume.',
+    taft: 'AgileCHEM\'s own Taft table has phenyl Es −1.01 (AgileSynth: −2.58, as Hansch & Leo).' };
+  function refHTML(x) {
+    if (typeof x === 'string') return esc(x);
+    const link = x.doi ? 'https://doi.org/' + x.doi : x.url;
+    return esc(x.citation || '') + (link ? ` <a href="${esc(link)}" target="_blank" rel="noopener">${esc(x.doi ? 'doi:' + x.doi : 'link')}</a>` : '')
+      + (x.licence ? ` <span class="mv-dim">(${esc(x.licence)})</span>` : '');
+  }
+  function validationSectionHTML() {
+    const V = window.AGILESYNTH_LABELS && window.AGILESYNTH_LABELS.validation, mode = S.labels;
+    if (!V || !mode) return '';
+    const v = mode === 'estate' ? V.estate : V.types && V.types[mode];
+    if (!v) return '';
+    const own = AS_MODES.has(mode) && mode !== 'estate' && !asOn();
+    const rows = [];
+    const row = (k, val) => { if (val) rows.push(`<div class="mv-val"><span class="mv-dim">${esc(k)}</span> ${val}</div>`); };
+    if (own) row('Shown now', esc(AS_DIFFERS[mode] || 'AgileCHEM\'s own labels.') + ' What follows is AgileSynth\'s.');
+    const SN = mode === 'steric' && asOn() && window.AGILESYNTH_LABELS.steric;     // the 0–100 number: its own method
+    row('Method', esc(SN ? SN.method : v.method));
+    if (SN) row('What it is', esc(SN.what) + (SN.bandsNote ? ' ' + esc(SN.bandsNote) : ''));
+    if (mode === 'estate') row('What it is', esc(v.what));
+    row('Kind', esc([v.word || v.kind, v.grades].filter(Boolean).join('; ')));
+    row('Checked against outside sources', esc(v.front_line || ''));
+    row('Evidence', esc(v.evidence || ''));
+    const ex = v.external || {};
+    if (ex.limits) row('Limits', esc(typeof ex.limits === 'string' ? ex.limits : JSON.stringify(ex.limits)));
+    row('In AG4 codes', esc(v.where || ''));
+    const refs = (ex.references || []).slice();
+    if (SN) refs.push(...[].concat(window.AGILESYNTH_LABELS.steric.references || []));
+    if (refs.length) row('References', '<ul class="mv-refs">' + refs.map(x => `<li>${refHTML(x)}</li>`).join('') + '</ul>');
+    const t = 'How these labels are worked out';
+    return `<details class="mv-sec"${S.closed.has(t) ? '' : ' open'}><summary>${t}</summary>`
+      + `<p class="mv-dim">${esc(v.name || LABEL_TEXT[mode] || mode)}: AgileSynth's account (${esc(window.AGILESYNTH_LABELS.source || 'agile-glitch/AgileSynth')}).</p>${rows.join('')}</details>`;
+  }
   // several different compounds under one name or CAS number: the user chooses, nothing is picked for them
   function showChoices(res, text) {
     const box = $('molResolved');
@@ -1494,7 +1636,7 @@
       const b = document.createElement('button');
       b.className = 'mv-pc-lookup'; b.textContent = c.title + (c.formula ? ` (${c.formula})` : '');
       b.title = c.smiles;
-      b.addEventListener('click', () => loadResolved(c.smiles, `From ${res.src || 'PubChem'}: CID ${c.cid}, ${c.title} (chosen from ${res.choices.length} records under “${text}”${res.casNote || ''}).`));
+      b.addEventListener('click', () => loadResolved(c.smiles, c.note || `From ${res.src || 'PubChem'}: CID ${c.cid}, ${c.title} (chosen from ${res.choices.length} records under “${text}”${res.casNote || ''}).`));
       box.append(b, ' ');
     }
   }
@@ -1870,14 +2012,25 @@
       parts.push('2D drawing · hover an atom or bond for its values, click to pin them · wheel zooms, drag pans, double-click fits');
     }
     if (S.labels !== 'none') {
-      let t = 'Labels: ' + LABEL_TEXT[S.labels];
+      const AS = asOn() && AS_MODES.has(S.labels);
+      let t = 'Labels: ' + (S.labels === 'steric' && AS ? 'steric hindrance number' : LABEL_TEXT[S.labels]) + (AS_MODES.has(S.labels) && S.labels !== 'estate' ? (AS ? " (AgileSynth's)" : " (AgileCHEM's own)") : '');
+      if (S.labels === 'estate') t += ' · ' + window.ASLabels.data.estate.what;
+      if (S.labels === 'steric' && AS) {
+        const st = cs.stericAS, D_ = window.ASLabels.data.steric;
+        t += ' · 0 (open) to 100 (extremely hindered): the share of a 3.5 Å sphere round the atom that the rest of the molecule fills (%Vbur, SambVca\'s definition)'
+          + (st ? ` · on the 3D model (${st.source === 'OpenChemLib' ? `MMFF94 conformer ${st.rank}${cs.b3d && cs.b3d.done ? '' : ', the conformer search still running'}` : st.source === 'file' ? "the file's coordinates" : 'PubChem 3D'})` : ' · waiting for the 3D model')
+          + " · AgileSynth's own words for its ranges: below 40 open, 40–55 moderately crowded, 55–65 crowded, 65 and above very crowded; compare only atoms of the same kind";
+        void D_;
+      }
+      if (S.labels === 'oxidation' && AS) t += " · IUPAC 2016, on Allen's electronegativity scale (Karen 2015), Pauling's for a pair it lacks";
       if (S.labels === 'pka') {
-        const P = cs.pka, F = ((window.REACTION_RULES || {}).fragments) || {};
+        const P = AS ? cs.pkaAS : cs.pka, F = ((window.REACTION_RULES || {}).fragments) || {};
         const item = (s_, kind) => `${esc([...new Set(s_.fragments)].map(f => F[f] ? F[f].name : f).join(' / '))} ${kind} ${esc(String(s_.pKa))} (${esc(s_.source)})`;
         const list = P ? P.acid.map(s_ => item(s_, 'pKa')).concat(P.base.map(s_ => item(s_, 'pKaH'))) : [];
         t += list.length ? ': ' + list.join(' · ') : ': no acidic or basic site found by the Fragments sheet';
+        if (AS && P && P.unplaced && P.unplaced.length) t += ' · measured but put on no atom (no site within 6 units): ' + P.unplaced.map(u => (u.kind === 'acid' ? 'pKa ' : 'pKaH ') + u.value).join(', ');
       }
-      if (S.labels === 'steric' || S.labels === 'electronic' || S.labels === 'taft') {
+      if ((S.labels === 'steric' && !AS) || S.labels === 'electronic' || S.labels === 'taft') {
         const taftText = e => [e.taft && e.taft.electronicText, e.taft && e.taft.stericText].filter(Boolean).join('; ') || 'no group with a Taft value on it';
         const list = (cs.effects || []).filter(e => e.fragment !== 'F009').map(e => `${esc(e.name)} (atom ${e.atom + 1}): ${esc(S.labels === 'steric' ? e.steric.text : S.labels === 'taft' ? taftText(e) : e.electronic.text)}`);
         t += list.length ? ': ' + list.join(' · ') : ': no fragment of the Fragments sheet found';
@@ -2012,7 +2165,7 @@
       // a section the user collapsed stays collapsed through re-renders (chips, view switches, conformer updates)
       return `<details class="mv-sec"${S.closed.has(sec.title) ? '' : ' open'}><summary>${esc(sec.title)}</summary>${body}</details>`;
     }).join('');
-    box.innerHTML = html;
+    box.innerHTML = html + validationSectionHTML() + ag4SectionHTML(r);
   }
   function renderConfs() {
     const box = $('molConfs'), cs = S.cs;
@@ -2443,7 +2596,13 @@
     else { S.showH2d = !S.showH2d; render2D(); renderBanners(); }
     hideCard(); syncControls();
   });
-  $('molLabels').addEventListener('change', e => { S.labels = e.target.value; renderLabels(); });
+  $('molLabels').addEventListener('change', e => { S.labels = e.target.value; renderLabels(); renderSections(); });
+  $('molLabelSrc').value = S.labelSrc;
+  $('molLabelSrc').addEventListener('change', e => {
+    S.labelSrc = e.target.value;
+    try { localStorage.setItem('agilechem.labelSrc', S.labelSrc); } catch (x) { /* private mode */ }
+    renderLabels(); renderSections();
+  });
   $('molDraw').addEventListener('change', e => { S.textbook2d = e.target.value === 'textbook'; if (v2) v2.setStyle({ textbook: S.textbook2d }); });
   $('molSpin').addEventListener('click', () => { S.spin = !S.spin; if (v3) v3.setSpin(S.spin); syncControls(); });
   $('molSurface').addEventListener('change', e => { S.surface = e.target.value; applySurface(); });
