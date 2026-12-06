@@ -4,7 +4,8 @@
 
 /* ---------- the layer the apps run in ---------- */
 .stage { position: fixed; inset: 0; z-index: 0; background: #fff; }
-.stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block;
+.stage iframe { position: absolute; left: 0; right: 0; top: -44px; width: 100%; height: calc(100% + 44px);   /* the embedded app keeps 44px for a tab bar it hides (css/style.css html.embedded) */
+  border: 0; display: block;
   opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; }
 .stage iframe.active { opacity: 1; visibility: visible; transition: opacity .45s ease, visibility 0s; }
 /* reading: the app is a backdrop, dimmed a little and not clickable (the wheel must scroll the page, not the app) */
@@ -52,24 +53,37 @@ body.live .tour { opacity: 0; transform: translateY(12px); pointer-events: none;
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0D1413; } }
 .topbar .btn { margin-left: .25rem; padding: .4rem .75rem; }
 
-/* ---------- the dock: which app is behind the page, and the way in and out ---------- */
-.dock { position: fixed; z-index: 40; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px));
-  display: flex; align-items: center; gap: .35rem; padding: .3rem; border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 94%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  border: 1px solid var(--line); box-shadow: 0 6px 24px -10px rgba(0, 0, 0, .35); }
-.dock .label { font-family: var(--mono); font-size: .625rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); padding: 0 .3rem 0 .6rem; display: flex; align-items: center; gap: .45rem; }
-.dock .seg { display: flex; gap: 2px; background: var(--surface-2); border-radius: 999px; padding: 2px; }
-.dock .seg button { font: inherit; font-size: .8125rem; border: 0; background: none; color: var(--ink-2); border-radius: 999px; padding: .38rem .7rem; cursor: pointer; }
-.dock .seg button:hover { color: var(--ink); }
-.dock .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); font-weight: 500; }
-.hint-live { position: fixed; z-index: 40; left: 50%; bottom: 4.6rem; transform: translateX(-50%); font-size: .8125rem;
+/* ---------- the app switcher (top right): which app runs behind the page, and the way in and out ---------- */
+.topbar .wrap { flex-wrap: nowrap; }
+.topbar nav { gap: .85rem; flex-wrap: nowrap; white-space: nowrap; }
+.apps { margin-left: auto; display: flex; align-items: center; gap: .35rem; flex: none; }
+.topbar nav + .apps { margin-left: .5rem; }
+.apps .label { font-family: var(--mono); font-size: .625rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); padding: 0 .2rem 0 .2rem; display: flex; align-items: center; gap: .45rem; }
+.apps .seg { display: flex; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.apps .seg button { font: inherit; font-size: .8125rem; border: 0; background: none; color: var(--ink-2); border-radius: 999px; padding: .32rem .65rem; cursor: pointer; }
+.apps .seg button:hover { color: var(--ink); }
+.apps .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); font-weight: 500; }
+.apps .btn { margin-left: 0; text-decoration: none; }
+/* using an app: it fills the window under the top bar, so the switcher stays in reach */
+body.live .stage { top: var(--bar-h, 52px); }
+body.live .topbar { position: fixed; left: 0; right: 0; top: 0; background: var(--paper); }
+.hint-live { position: fixed; z-index: 40; left: 50%; bottom: 1.2rem; transform: translateX(-50%); font-size: .8125rem;
   color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .7rem;
   box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
 body.live .hint-live.show { opacity: 1; }
 
+@media (max-width: 1380px) { .topbar nav { display: none; } }
 @media (max-width: 820px) {
-  .dock { left: 10px; right: 10px; justify-content: space-between; }
-  .dock .label { display: none; }
+  .brand span, .apps .label, .apps a.btn { display: none; }
   .window { height: 32vh; }
 }
-@media (max-width: 420px) { .dock .seg button { padding: .38rem .5rem; } }
+@media (max-width: 520px) { .apps .seg button { padding: .32rem .45rem; font-size: .75rem; } .apps .btn { padding: .4rem .55rem; font-size: .75rem; } }
+
+/* ---------- the feature catalogue (front page) ---------- */
+.feats { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.card.feat .feat-what { color: var(--ink); font-weight: 500; font-size: .9rem; }
+.card.feat .proof { margin-top: auto; padding-top: .55rem; border-top: 1px dashed var(--line); font-size: .78rem; color: var(--ink-2); }
+.card.feat .proof span { font-family: var(--mono); font-size: .625rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-right: .3rem; }
+#sources td a { color: var(--ink); }
+.brand, .brand span { white-space: nowrap; }
+@media (max-width: 1500px) { .topbar .brand span { display: none; } }

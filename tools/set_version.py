@@ -1,14 +1,14 @@
 """Set the app's version: python tools/set_version.py 1.1.3 [YYYY-MM-DD]
 
 Writes the version and date into js/version.js (shown at the right end of the tab bar) and puts ?v=<version> on every
-local script and stylesheet the pages load (app.html, index.html, selftest.html, credits.html). Browsers and GitHub
+local script and stylesheet the pages load (app.html, apps.html, selftest.html, credits.html). Browsers and GitHub
 Pages keep old copies of files whose address has not changed, so without the new ?v= a visitor can go on running the
 old code after a release; with it, the first load after a release fetches every file afresh.
 """
 import datetime, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PAGES = ['app.html', 'index.html', 'selftest.html', 'credits.html']
+PAGES = ['app.html', 'apps.html', 'selftest.html', 'credits.html']
 # src="js/x.js", src="data/x.js", src="vendor/...", href="css/x.css" (with or without an old ?v=); never http(s) URLs
 TAG = re.compile(r'((?:src|href)=")((?:js|data|vendor|css)/[^"?#]+\.(?:js|css))(?:\?v=[^"#]*)?(")')
 

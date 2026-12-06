@@ -5,7 +5,7 @@
      window.NAMES      {solvents: {smiles: name}, agents: {smiles: name}}
 
    app.html runs on its own (a tab bar across the top, one page shown at a time) or inside a tab of the home screen
-   (index.html, js/shell.js) as app.html?embed=<page>#<page>. Embedded, it shows just that page; the home screen's tab
+   (apps.html, js/shell.js) as app.html?embed=<page>#<page>. Embedded, it shows just that page; the home screen's tab
    bar covers this page's own (hidden, same height, so nothing below moves). A hand-off to another app (Sketcher's
    "Send to Reactions", Possibilities' "Plan it", Retrosynthesis' "Open in Reactions", …) is passed up to the home
    screen, which opens that app in a tab of its own and makes the same call there. */
