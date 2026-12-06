@@ -5,11 +5,12 @@
 /* ---------- buttons ---------- */
 .btn { font: inherit; font-size: .8125rem; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap;
   text-decoration: none; display: inline-flex; align-items: center; gap: .4rem;
-  border-radius: 999px; padding: .5rem .85rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); }
+  border-radius: 5px; padding: .5rem .85rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink);
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 1px 1px rgba(0,0,0,.05); }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0D1413; } }
+.btn.primary { background: var(--action); border-color: var(--action); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: var(--action-2); border-color: var(--action-2); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #131312; } }
 
 /* ---------- the way to the apps (top right) ---------- */
 .topbar .wrap { flex-wrap: nowrap; }

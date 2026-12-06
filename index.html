@@ -28,40 +28,44 @@ img { max-width: 100%; }
 /* Layout: a specimen sheet. One narrow column of text, full-width figure plates,
    and label/value rows borrowed from the program's own readouts. */
 :root {
-  --paper: #F4F6F5;
+  --paper: #EEECEA;
   --surface: #FFFFFF;
-  --surface-2: #EBEFEE;
-  --ink: #141C1B;
-  --ink-2: #53635F;
-  --ink-3: #788884;
-  --line: #D9E0DD;
-  --line-2: #C3CECA;
-  --accent: #0E5B60;
-  --accent-2: #0A4347;
-  --accent-soft: #E0EDED;
+  --surface-2: #E5E3E0;
+  --ink: #1A1A18;
+  --ink-2: #585856;
+  --ink-3: #868684;
+  --line: #D5D3CF;
+  --line-2: #C0BEB8;
+  --accent: #1A6B72;
+  --accent-2: #0E4E55;
+  --accent-soft: #E0ECED;
+  --action: #CF7B00;
+  --action-2: #B06800;
   --caution-ink: #7A5200;
-  --caution-bg: #FCF4DF;
+  --caution-bg: #FBF3DE;
   --caution-line: #E8D9A8;
   --alarm: #9C2B20;
   --alarm-bg: #FCECEA;
-  --shadow: 0 1px 2px rgba(20, 28, 27, .06), 0 8px 24px -16px rgba(20, 28, 27, .28);
+  --shadow: 0 1px 2px rgba(20, 20, 18, .06), 0 8px 24px -16px rgba(20, 20, 18, .28);
   --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --measure: 34rem;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #0D1413;
-    --surface: #141D1C;
-    --surface-2: #1B2524;
-    --ink: #E7EDEB;
-    --ink-2: #A3B2AE;
-    --ink-3: #7E8D89;
-    --line: #26322F;
-    --line-2: #35433F;
-    --accent: #58BDB9;
-    --accent-2: #8AD6D1;
-    --accent-soft: #11302F;
+    --paper: #131312;
+    --surface: #1C1C1A;
+    --surface-2: #242422;
+    --ink: #EDECE8;
+    --ink-2: #B0AFA8;
+    --ink-3: #8A8984;
+    --line: #2E2E2A;
+    --line-2: #3E3E38;
+    --accent: #5CBCB8;
+    --accent-2: #8AD5D0;
+    --accent-soft: #162E2D;
+    --action: #E09530;
+    --action-2: #F0A844;
     --caution-ink: #D9B257;
     --caution-bg: #241E0F;
     --caution-line: #3E3318;
@@ -72,17 +76,19 @@ img { max-width: 100%; }
   }
 }
 :root[data-theme="dark"] {
-  --paper: #0D1413;
-  --surface: #141D1C;
-  --surface-2: #1B2524;
-  --ink: #E7EDEB;
-  --ink-2: #A3B2AE;
-  --ink-3: #7E8D89;
-  --line: #26322F;
-  --line-2: #35433F;
-  --accent: #58BDB9;
-  --accent-2: #8AD6D1;
-  --accent-soft: #11302F;
+  --paper: #131312;
+  --surface: #1C1C1A;
+  --surface-2: #242422;
+  --ink: #EDECE8;
+  --ink-2: #B0AFA8;
+  --ink-3: #8A8984;
+  --line: #2E2E2A;
+  --line-2: #3E3E38;
+  --accent: #5CBCB8;
+  --accent-2: #8AD5D0;
+  --accent-soft: #162E2D;
+  --action: #E09530;
+  --action-2: #F0A844;
   --caution-ink: #D9B257;
   --caution-bg: #241E0F;
   --caution-line: #3E3318;
@@ -133,9 +139,9 @@ code, .mono { font-family: var(--mono); font-size: 0.875em; }
   position: sticky;
   top: env(safe-area-inset-top, 0px);
   z-index: 20;
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-2);
+  box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 1px 3px rgba(0,0,0,.06);
 }
 body::before {
   content: "";
@@ -149,8 +155,16 @@ body::before {
 .brand { font-weight: 600; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 0.45rem; }
 .brand span { font-family: var(--mono); font-size: 0.6875rem; color: var(--ink-3); letter-spacing: 0.06em; }
 .topbar nav { margin-left: auto; display: flex; gap: 1.1rem; font-size: 0.8125rem; flex-wrap: wrap; }
-.topbar nav a { color: var(--ink-2); text-decoration: none; }
-.topbar nav a:hover { color: var(--accent); }
+.topbar nav a {
+  color: var(--ink-2); text-decoration: none;
+  font-size: 0.78rem;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  padding: 0.3rem 0.6rem;
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 1px 1px rgba(0,0,0,.05);
+}
+.topbar nav a:hover { color: var(--accent); border-color: var(--accent); }
 
 .hero .wrap { padding-block: clamp(2.5rem, 7vw, 4.5rem) clamp(1.5rem, 4vw, 2.5rem); }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
@@ -158,8 +172,8 @@ body::before {
 .hero h1 em { font-style: normal; color: var(--accent); }
 .plate {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
   box-shadow: var(--shadow);
   overflow: hidden;
   min-width: 0;
@@ -180,7 +194,7 @@ body::before {
   color: var(--ink-2);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 0.6rem 0.75rem;
   overflow-x: auto;
   white-space: nowrap;
@@ -196,8 +210,9 @@ body::before {
   color: var(--ink-2);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 4px;
   padding: 0.3rem 0.65rem;
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset;
 }
 
 /* ---------- sections ---------- */
@@ -209,7 +224,7 @@ section > .wrap { padding-block: clamp(2.5rem, 6vw, 4rem); }
 .split.flip { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 
 /* label / value rows, as the program draws them */
-.readout { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.readout { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); overflow: hidden; }
 .readout .row { display: grid; grid-template-columns: minmax(8rem, 0.9fr) minmax(0, 1.4fr); gap: 0.75rem; padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--line); align-items: baseline; }
 .readout .row:last-child { border-bottom: 0; }
 .readout .k { font-size: 0.8125rem; color: var(--ink-2); }
@@ -217,17 +232,17 @@ section > .wrap { padding-block: clamp(2.5rem, 6vw, 4rem); }
 .readout .v b { font-family: var(--mono); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 1px 2px rgba(0,0,0,.04); }
 .card h3 { color: var(--ink); }
 .card p { font-size: 0.875rem; color: var(--ink-2); }
 .card .tag { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
 
 /* grades */
 .grades { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.grade { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; }
+.grade { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.4rem 0.7rem; }
 .chip { width: 1.4rem; height: 1.4rem; border-radius: 4px; display: grid; place-items: center; font-family: var(--mono); font-size: 0.625rem; font-weight: 600; color: #15201F; }
 
-.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
 table { border-collapse: collapse; width: 100%; min-width: 40rem; font-size: 0.875rem; }
 th, td { text-align: left; padding: 0.7rem 0.85rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 thead th { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); background: var(--surface-2); white-space: nowrap; }
@@ -236,10 +251,10 @@ td b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(
 td .what { color: var(--ink); font-weight: 500; }
 
 .note { border-left: 2px solid var(--line-2); padding-left: 1rem; font-size: 0.875rem; color: var(--ink-2); max-width: var(--measure); }
-.caution { background: var(--caution-bg); border: 1px solid var(--caution-line); color: var(--caution-ink); border-radius: 10px; padding: 1rem 1.1rem; font-size: 0.875rem; }
+.caution { background: var(--caution-bg); border: 1px solid var(--caution-line); color: var(--caution-ink); border-radius: 6px; padding: 1rem 1.1rem; font-size: 0.875rem; }
 .caution b { color: var(--caution-ink); }
 
-.disclaimer { background: var(--alarm-bg); border: 1px solid color-mix(in srgb, var(--alarm) 35%, transparent); border-radius: 10px; padding: clamp(1.1rem, 3vw, 1.6rem); display: flex; flex-direction: column; gap: 0.85rem; }
+.disclaimer { background: var(--alarm-bg); border: 1px solid color-mix(in srgb, var(--alarm) 35%, transparent); border-radius: 6px; padding: clamp(1.1rem, 3vw, 1.6rem); display: flex; flex-direction: column; gap: 0.85rem; }
 .disclaimer .eyebrow { color: var(--alarm); }
 .disclaimer p { color: var(--ink); font-size: 0.9375rem; max-width: 46rem; }
 .disclaimer strong { color: var(--alarm); }
@@ -299,7 +314,7 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
         </div>
       </div>
       <figure class="plate">
-        <img src="agilesynth/shots/crop_draw.png" alt="Propranolol drawn in AgileSynth: the naphthalene ring, the ether oxygen with its lone pairs, the secondary alcohol and the isopropylamine." width="640" height="360">
+        <img src="agilesynth/shots/crop_draw.png" alt="Propranolol drawn in AgileSynth: the naphthalene ring, the ether oxygen with its lone pairs, the secondary alcohol and the isopropylamine." width="439" height="366">
         <figcaption><b>Propranolol</b>, drawn on the left-hand page. Every figure below is this same molecule, read by a different part of the program.</figcaption>
       </figure>
     </div>
