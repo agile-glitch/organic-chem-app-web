@@ -7,6 +7,7 @@ so several can be open at once (Draw1, Draw2, Molecule1 …); a tab is `app.html
 
 What is where:
 
+* `agilesynth/` — AgileSynth's showcase page with Sketcher, Draw and Molecule running live behind it (http://localhost:8000/agilesynth/).
 * `tools/README_atlas.md` — the Fragment Atlas (groups understood in their surroundings, learned from 479,000 atom-mapped patent reactions), the interference judgement, reagent and condition
   suggestions, the learned retrosynthesis, the reaction code format, what was measured and the limits. Start here.
 * `tools/README_relevance.md`, `tools/README_interferences.md` — the learned reaction predictor (72.0 % top-1 on held-out patents) and the hand-written interference sheet it builds on.
