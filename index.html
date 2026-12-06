@@ -6,7 +6,7 @@
   if (/^(sketcher|draw|mol|retro|reactions|simulate|possib|valid|knowledge)$/.test(h)) location.replace('apps.html' + location.search + '#' + h); })();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgileSynth — with AgileCHEM running live</title>
+<title>AgileSynth — what the program does</title>
 <meta name="description" content="What AgileSynth does, shown in its own screenshots: one molecule followed from the drawing through its labels, its fragments, a route back to what you can buy, the bench procedure, its spectra, what it would do in the body, and what the open databases already hold.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3l11.3 6.5v13L16 29 4.7 22.5v-13z' fill='none' stroke='%230E5B60' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%230E5B60' stroke-width='2'/%3E%3C/svg%3E">
@@ -255,12 +255,9 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
-<link rel="stylesheet" href="agilesynth/live.css">
+<link rel="stylesheet" href="agilesynth/front.css">
 </head>
 <body>
-
-<!-- the AgileCHEM apps, running live under the page (live.css, live.js) -->
-<div class="stage" id="stage" aria-hidden="false"><p class="loading">Starting AgileCHEM…</p></div>
 
 <header class="topbar">
   <div class="wrap">
@@ -276,22 +273,15 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
       <a href="#trust">Trust</a>
       <a href="#sources">Sources</a>
     </nav>
-    <div class="apps" id="dock" role="group" aria-label="The AgileCHEM app running behind the page">
-      <span class="label"><span class="dot"></span>Live</span>
-      <div class="seg">
-        <button type="button" data-app="sketcher" aria-pressed="true">Sketcher</button>
-        <button type="button" data-app="draw" aria-pressed="false">Draw</button>
-        <button type="button" data-app="mol" aria-pressed="false">Molecule</button>
-      </div>
-      <button class="btn primary" type="button" data-live-toggle aria-pressed="false">Try it live</button>
-      <a class="btn" href="apps.html" title="AgileCHEM's home screen: Draw, Sketcher, Validation and Tables">All apps</a>
+    <div class="apps">
+      <a class="btn primary" href="apps.html" title="AgileCHEM: Draw, Sketcher, Validation and Tables">Apps
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
     </div>
   </div>
 </header>
 
-<div class="tour" id="tour">
 
-<div class="hero" data-app="sketcher">
+<div class="hero">
   <div class="wrap">
     <div class="hero-grid">
       <div class="hero-copy">
@@ -316,11 +306,8 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </div>
 
-<div class="window" data-app="sketcher">
-  <p class="tag"><span class="dot"></span><span><b>Sketcher</b>, live behind this page — draw a structure, then name it, export it or send it on</span><button class="btn primary" type="button" data-try="sketcher">Try it</button></p>
-</div>
 
-<section id="features" data-app="mol">
+<section id="features">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">Everything in it</p>
@@ -460,11 +447,8 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<div class="window" data-app="mol">
-  <p class="tag"><span class="dot"></span><span><b>Molecule</b>, live behind this page — propranolol in 2D and 3D, with every label and property</span><button class="btn primary" type="button" data-try="mol">Try it</button></p>
-</div>
 
-<section id="drawing" data-app="mol">
+<section id="drawing">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">01 · Draw and label</p>
@@ -503,11 +487,8 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<div class="window" data-app="mol">
-  <p class="tag"><span class="dot"></span><span><b>Molecule</b>, live behind this page — propranolol in 2D and 3D, with every label and property</span><button class="btn primary" type="button" data-try="mol">Try it</button></p>
-</div>
 
-<section id="make" data-app="draw">
+<section id="make">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">02 · Make it</p>
@@ -632,11 +613,8 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<div class="window" data-app="draw">
-  <p class="tag"><span class="dot"></span><span><b>Draw</b>, live behind this page — the route to propranolol, on a page you can edit</span><button class="btn primary" type="button" data-try="draw">Try it</button></p>
-</div>
 
-<section id="measure" data-app="mol">
+<section id="measure">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">03 · Measure it</p>
@@ -694,7 +672,7 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<section id="body" data-app="mol">
+<section id="body">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">04 · In the body</p>
@@ -735,11 +713,8 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<div class="window" data-app="mol">
-  <p class="tag"><span class="dot"></span><span><b>Molecule</b>, live behind this page — propranolol in 2D and 3D, with every label and property</span><button class="btn primary" type="button" data-try="mol">Try it</button></p>
-</div>
 
-<section id="known" data-app="sketcher">
+<section id="known">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">05 · Already known</p>
@@ -784,7 +759,7 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<section id="accuracy" data-app="mol">
+<section id="accuracy">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">06 · Measured, not asserted</p>
@@ -855,7 +830,7 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<section id="trust" data-app="sketcher">
+<section id="trust">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">Why trust it, and why use it</p>
@@ -900,7 +875,7 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<section id="sources" data-app="mol">
+<section id="sources">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">Sources</p>
@@ -934,7 +909,7 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<section id="install" data-app="sketcher">
+<section id="install">
   <div class="wrap stack">
     <div class="sec-head">
       <p class="eyebrow">07 · Running it</p>
@@ -973,17 +948,14 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
   </div>
 </section>
 
-<div class="window" data-app="sketcher">
-  <p class="tag"><span class="dot"></span><span><b>Sketcher</b>, live behind this page — draw a structure, then name it, export it or send it on</span><button class="btn primary" type="button" data-try="sketcher">Try it</button></p>
-</div>
 
 <footer>
   <div class="wrap">
     <div>
       <p><strong style="color:var(--ink)">AgileSynth</strong> — Agile Chemistry Synthesis Model.</p>
       <p>Screenshots on this page are the program itself, reading one molecule: propranolol.</p>
-      <p>Behind the page: AgileCHEM's Sketcher, Draw and Molecule apps, running live in your browser on the same
-        molecule (pick one top right, then <b>Try it live</b>). <a href="apps.html">Open AgileCHEM on its own</a>, with every app.</p>
+      <p>AgileCHEM, the browser companion to AgileSynth, runs on its own at
+        <a href="apps.html">Apps</a> — Draw, Sketcher, Validation and the reference Tables, all offline in the page.</p>
     </div>
     <ul>
       <li><a href="https://github.com/agile-glitch/AgileSynth">The repository on GitHub</a></li>
@@ -993,10 +965,7 @@ footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
     </ul>
   </div>
 </footer>
-</div>
 
-<p class="hint-live" id="hintLive" role="status">You are using <b id="liveName">Sketcher</b>, live. Switch apps top right; Esc or “Back to the tour” returns to the page.</p>
 
-<script src="agilesynth/live.js"></script>
 </body>
 </html>

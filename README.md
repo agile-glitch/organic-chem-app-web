@@ -2,8 +2,8 @@
 
 The pages AgileCHEM shows inside its window, and that run in any browser (no server): **Sketcher**, **Draw**, **Molecule**, **Retrosynthesis**, **Reactions**, **Simulate**, **Possibilities**, **Validation**, **Tables**.
 The front page, `index.html` (https://agile-glitch.github.io/organic-chem-app-web/), is AgileSynth's showcase: every
-feature of the program, what each is backed by, its sources, with **Sketcher**, **Draw** and **Molecule** running live
-behind it (pick one top right, then **Try it live**). `apps.html` (or `python tools/serve.py` and visit
+feature of the program, what each is backed by, and its sources. Nothing runs behind it: one **Apps** button at the
+top right leads to AgileCHEM. `apps.html` (or `python tools/serve.py` and visit
 http://localhost:8000/apps.html) is the home screen: each app icon opens the app in a tab of its own,
 so several can be open at once (Draw1, Draw2, Molecule1 …); a tab is `app.html?embed=<page>` in a frame (`js/shell.js`, `js/app.js`).
 `app.html` on its own is the whole app with its original tab bar, and `apps.html#reactions` opens that app on arrival
@@ -11,7 +11,7 @@ so several can be open at once (Draw1, Draw2, Molecule1 …); a tab is `app.html
 
 What is where:
 
-* `index.html` + `agilesynth/` — the front page: AgileSynth's showcase with Sketcher, Draw and Molecule running live behind it (`agilesynth/live.css`, `live.js`, `shots/`; `agilesynth/` itself now forwards to the front page).
+* `index.html` + `agilesynth/` — the front page: AgileSynth's showcase, the whole program broken down, with one **Apps** button at the top right through to AgileCHEM (`agilesynth/front.css`, `shots/`; `agilesynth/` itself forwards to the front page). Nothing runs behind the page.
 * `data/ag4/`, `js/ag4_index.js` — the AgileCHEM library as AgileSynth's AG4 index holds it: all 4,735,254 entries (name and other names, InChIKey, SMILES, formula, kind, CAS, ChEBI, ChEMBL, PubChem, UniProt), as small gzip files a search fetches one or two of. The Molecule tab finds a name, CAS number, InChIKey (or its first block), CHEBI:…, CHEMBL…, CID …, a UniProt accession or "entry N" there when its own library and PubChem do not, and lists the entries of the molecule shown ("AgileCHEM library (AG4 index)"). Rebuild with `python tools/ag4_web_build.py AGILESYNTH_FOLDER` (about 300 MB, 4,200 files). The AG4 codes themselves (12 GB) are not in it: what is shown for an entry is worked out from its SMILES.
 * `data/agilesynth_labels.js`, `js/agilesynth_labels.js` — the Molecule tab shows AgileSynth's labels by default (the "from" menu beside Labels switches to AgileCHEM's own): oxidation states on the Allen scale, pKa with AgileSynth's corrections and checked rules (v0.27), Taft σ*/Es with its corrections, the steric hindrance number (%Vbur, 0–100, on the lowest MMFF94 conformer) and the Kier–Hall E-state. "How these labels are worked out" beside the molecule gives AgileSynth's method, evidence and references for the label type chosen. AGILES1 codes still store AgileCHEM's own labels (the format is unchanged). Checked against AgileSynth's Python on 190 molecules: oxidation, pKa, Taft, E-state and steric all identical (`tools/agilesynth_labels_export.js`, `tools/agilesynth_labels_check.py`).
 * `data/knowledge/`, `js/knowledge.js` — the **Tables** page: AgileSynth's 60 reference tables of chemistry, biochemistry and medicine (337,363 rows: elements, isotopes, bond and formation enthalpies, JANAF, reduction potentials, solvents, protecting groups, structural alerts, ADMET measurements, enzymes, proteins …), each with what it holds, its columns and its sources; find, sort, download, and open a SMILES in the Molecule tab. `python tools/agilesynth_import.py AGILESYNTH_FOLDER` refreshes these and the label tables.

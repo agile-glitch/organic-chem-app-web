@@ -1,0 +1,32 @@
+/* Front-page styles that sit on top of the showcase's own <style> block (../index.html):
+   the top bar's one button through to the apps, and the feature catalogue. The page itself is
+   static — nothing is embedded behind it, and AgileCHEM is reached only through apps.html. */
+
+/* ---------- buttons ---------- */
+.btn { font: inherit; font-size: .8125rem; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap;
+  text-decoration: none; display: inline-flex; align-items: center; gap: .4rem;
+  border-radius: 999px; padding: .5rem .85rem; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0D1413; } }
+
+/* ---------- the way to the apps (top right) ---------- */
+.topbar .wrap { flex-wrap: nowrap; }
+.topbar nav { gap: .85rem; flex-wrap: nowrap; white-space: nowrap; }
+.apps { margin-left: auto; display: flex; align-items: center; gap: .5rem; flex: none; }
+.topbar nav + .apps { margin-left: .75rem; }
+.apps .btn { padding: .45rem .9rem; }
+.apps .btn svg { width: .85em; height: .85em; }
+
+.brand, .brand span { white-space: nowrap; }
+@media (max-width: 1380px) { .topbar nav { display: none; } }
+@media (max-width: 1500px) { .topbar .brand span { display: none; } }
+@media (max-width: 420px) { .apps .btn { padding: .4rem .7rem; font-size: .75rem; } }
+
+/* ---------- the feature catalogue ---------- */
+.feats { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.card.feat .feat-what { color: var(--ink); font-weight: 500; font-size: .9rem; }
+.card.feat .proof { margin-top: auto; padding-top: .55rem; border-top: 1px dashed var(--line); font-size: .78rem; color: var(--ink-2); }
+.card.feat .proof span { font-family: var(--mono); font-size: .625rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-right: .3rem; }
+#sources td a { color: var(--ink); }
