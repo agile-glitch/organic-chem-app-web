@@ -10,6 +10,7 @@
   const APPS = { sketcher: 'Sketcher', draw: 'Draw', mol: 'Molecule', retro: 'Retrosynthesis', reactions: 'Reactions',
     simulate: 'Simulate', possib: 'Possibilities', valid: 'Validation' };
   const NAME = 'propranolol', SMILES = 'CC(C)NCC(O)COC1=CC=CC2=CC=CC=C21';
+  const APP_URL = new URL('../app.html', document.currentScript.src).href;   // this script is in agilesynth/
   const $ = s => document.querySelector(s);
   const stage = $('#stage'), dock = $('#dock'), hint = $('#hintLive'), liveName = $('#liveName');
   const open = {};               // app -> {frame, ready, queue[]}
@@ -20,7 +21,7 @@
     if (open[app]) return open[app];
     const t = open[app] = { frame: document.createElement('iframe'), ready: false, seeded: false, queue: [] };
     t.frame.title = APPS[app] + ' (AgileCHEM, live)';
-    t.frame.src = `../app.html?embed=${app}#${app}`;
+    t.frame.src = `${APP_URL}?embed=${app}#${app}`;
     t.frame.setAttribute('tabindex', '-1');
     stage.appendChild(t.frame);
     return t;
@@ -107,6 +108,8 @@
 
   /* ---------- reading and using ---------- */
   function setLive(on) {
+    const bar = document.querySelector('.topbar');
+    if (bar) document.documentElement.style.setProperty('--bar-h', bar.getBoundingClientRect().bottom + 'px');
     document.body.classList.toggle('live', on);
     document.querySelectorAll('[data-live-toggle]').forEach(b => { b.textContent = on ? 'Back to the tour' : 'Try it live'; b.setAttribute('aria-pressed', String(on)); });
     const t = open[current];

@@ -1,8 +1,8 @@
-/* The home screen (index.html). Each app icon opens the app in a new tab: app.html?embed=<page>#<page> in a frame of
+/* The home screen (apps.html). Each app icon opens the app in a new tab: app.html?embed=<page>#<page> in a frame of
    its own, named Draw1, Draw2, Molecule1 … (the lowest free number for that app). Tabs are independent copies of the
    app, so two drawings or two molecules can be open at once. A hand-off from one app to another (js/app.js) arrives
    here as a message and goes to the most recently used tab of the receiving app, or to a new one; the call waits
-   until that tab has loaded. index.html#reactions (the old address of a page) opens that app on arrival. */
+   until that tab has loaded. apps.html#reactions opens that app on arrival (index.html#reactions, the old address, is sent here by the front page). */
 (() => {
   'use strict';
   const APPS = { draw: 'Draw', sketcher: 'Sketcher', mol: 'Molecule', retro: 'Retrosynthesis', reactions: 'Reactions',

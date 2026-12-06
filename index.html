@@ -1,116 +1,1002 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AgileCHEM</title>
-  <link rel="stylesheet" href="css/shell.css?v=1.2.1">
+<script>/* index.html#reactions (and the other apps) was the app home screen's address: it is now apps.html */
+(function () { var h = location.hash.slice(1);
+  if (/^(sketcher|draw|mol|retro|reactions|simulate|possib|valid|knowledge)$/.test(h)) location.replace('apps.html' + location.search + '#' + h); })();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgileSynth — with AgileCHEM running live</title>
+<meta name="description" content="What AgileSynth does, shown in its own screenshots: one molecule followed from the drawing through its labels, its fragments, a route back to what you can buy, the bench procedure, its spectra, what it would do in the body, and what the open databases already hold.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3l11.3 6.5v13L16 29 4.7 22.5v-13z' fill='none' stroke='%230E5B60' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%230E5B60' stroke-width='2'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AgileSynth">
+<meta property="og:description" content="Draw a molecule. Everything else follows — labels, fragments, a route back to what you can buy, the bench procedure, the spectra, and what the databases already know. Offline, on Python 3.">
+<meta property="og:image" content="https://agile-glitch.github.io/AgileSynth/shots/main.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* the page stands on its own: the reset an artifact host would otherwise supply */
+html { -webkit-text-size-adjust: 100%; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+</style>
+<style>
+/* Layout: a specimen sheet. One narrow column of text, full-width figure plates,
+   and label/value rows borrowed from the program's own readouts. */
+:root {
+  --paper: #F4F6F5;
+  --surface: #FFFFFF;
+  --surface-2: #EBEFEE;
+  --ink: #141C1B;
+  --ink-2: #53635F;
+  --ink-3: #788884;
+  --line: #D9E0DD;
+  --line-2: #C3CECA;
+  --accent: #0E5B60;
+  --accent-2: #0A4347;
+  --accent-soft: #E0EDED;
+  --caution-ink: #7A5200;
+  --caution-bg: #FCF4DF;
+  --caution-line: #E8D9A8;
+  --alarm: #9C2B20;
+  --alarm-bg: #FCECEA;
+  --shadow: 0 1px 2px rgba(20, 28, 27, .06), 0 8px 24px -16px rgba(20, 28, 27, .28);
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --measure: 34rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0D1413;
+    --surface: #141D1C;
+    --surface-2: #1B2524;
+    --ink: #E7EDEB;
+    --ink-2: #A3B2AE;
+    --ink-3: #7E8D89;
+    --line: #26322F;
+    --line-2: #35433F;
+    --accent: #58BDB9;
+    --accent-2: #8AD6D1;
+    --accent-soft: #11302F;
+    --caution-ink: #D9B257;
+    --caution-bg: #241E0F;
+    --caution-line: #3E3318;
+    --alarm: #E58A7F;
+    --alarm-bg: #2A1714;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px -18px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0D1413;
+  --surface: #141D1C;
+  --surface-2: #1B2524;
+  --ink: #E7EDEB;
+  --ink-2: #A3B2AE;
+  --ink-3: #7E8D89;
+  --line: #26322F;
+  --line-2: #35433F;
+  --accent: #58BDB9;
+  --accent-2: #8AD6D1;
+  --accent-soft: #11302F;
+  --caution-ink: #D9B257;
+  --caution-bg: #241E0F;
+  --caution-line: #3E3318;
+  --alarm: #E58A7F;
+  --alarm-bg: #2A1714;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px -18px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.021em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.1rem, 6vw, 3.4rem); line-height: 1.08; }
+h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); line-height: 1.2; }
+h3 { font-size: 1.0625rem; line-height: 1.35; }
+p { margin: 0; }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+code, .mono { font-family: var(--mono); font-size: 0.875em; }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.lede { font-size: clamp(1.0625rem, 2vw, 1.1875rem); color: var(--ink-2); max-width: var(--measure); }
+.prose { max-width: var(--measure); display: flex; flex-direction: column; gap: 0.9rem; color: var(--ink-2); }
+.prose strong { color: var(--ink); font-weight: 600; }
+
+/* ---------- head ---------- */
+.topbar {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 21;
+  background: var(--paper);
+}
+.topbar .wrap { display: flex; align-items: center; gap: 1rem; padding-block: 0.6rem; }
+.brand { font-weight: 600; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 0.45rem; }
+.brand span { font-family: var(--mono); font-size: 0.6875rem; color: var(--ink-3); letter-spacing: 0.06em; }
+.topbar nav { margin-left: auto; display: flex; gap: 1.1rem; font-size: 0.8125rem; flex-wrap: wrap; }
+.topbar nav a { color: var(--ink-2); text-decoration: none; }
+.topbar nav a:hover { color: var(--accent); }
+
+.hero .wrap { padding-block: clamp(2.5rem, 7vw, 4.5rem) clamp(1.5rem, 4vw, 2.5rem); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+.hero-copy { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.plate {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  min-width: 0;
+}
+.plate img { display: block; width: 100%; height: auto; max-width: 100%; background: #fff; }
+.plate.narrow { max-width: 350px; margin-inline: auto; }
+.plate figcaption {
+  border-top: 1px solid var(--line);
+  padding: 0.6rem 0.85rem;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  background: var(--surface-2);
+}
+.plate figcaption b { color: var(--ink); font-weight: 600; }
+.codeline {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.codeline b { color: var(--accent); font-weight: 600; }
+
+.specs { display: flex; flex-wrap: wrap; gap: 0.4rem 0.5rem; }
+.spec {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+}
+
+/* ---------- sections ---------- */
+section { border-top: 1px solid var(--line); }
+section > .wrap { padding-block: clamp(2.5rem, 6vw, 4rem); }
+.sec-head { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.75rem; }
+.stack { display: flex; flex-direction: column; gap: 1.75rem; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(1.25rem, 3.5vw, 2.5rem); align-items: start; }
+.split.flip { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+
+/* label / value rows, as the program draws them */
+.readout { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.readout .row { display: grid; grid-template-columns: minmax(8rem, 0.9fr) minmax(0, 1.4fr); gap: 0.75rem; padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--line); align-items: baseline; }
+.readout .row:last-child { border-bottom: 0; }
+.readout .k { font-size: 0.8125rem; color: var(--ink-2); }
+.readout .v { font-size: 0.875rem; color: var(--ink); }
+.readout .v b { font-family: var(--mono); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.card h3 { color: var(--ink); }
+.card p { font-size: 0.875rem; color: var(--ink-2); }
+.card .tag { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+
+/* grades */
+.grades { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.grade { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; }
+.chip { width: 1.4rem; height: 1.4rem; border-radius: 4px; display: grid; place-items: center; font-family: var(--mono); font-size: 0.625rem; font-weight: 600; color: #15201F; }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 40rem; font-size: 0.875rem; }
+th, td { text-align: left; padding: 0.7rem 0.85rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); background: var(--surface-2); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+td .what { color: var(--ink); font-weight: 500; }
+
+.note { border-left: 2px solid var(--line-2); padding-left: 1rem; font-size: 0.875rem; color: var(--ink-2); max-width: var(--measure); }
+.caution { background: var(--caution-bg); border: 1px solid var(--caution-line); color: var(--caution-ink); border-radius: 10px; padding: 1rem 1.1rem; font-size: 0.875rem; }
+.caution b { color: var(--caution-ink); }
+
+.disclaimer { background: var(--alarm-bg); border: 1px solid color-mix(in srgb, var(--alarm) 35%, transparent); border-radius: 10px; padding: clamp(1.1rem, 3vw, 1.6rem); display: flex; flex-direction: column; gap: 0.85rem; }
+.disclaimer .eyebrow { color: var(--alarm); }
+.disclaimer p { color: var(--ink); font-size: 0.9375rem; max-width: 46rem; }
+.disclaimer strong { color: var(--alarm); }
+
+footer { border-top: 1px solid var(--line); background: var(--surface-2); }
+footer .wrap { padding-block: 2rem 2.5rem; display: flex; flex-wrap: wrap; gap: 1.25rem 2.5rem; align-items: flex-start; justify-content: space-between; }
+footer p, footer li { font-size: 0.8125rem; color: var(--ink-2); }
+footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+
+@media (max-width: 820px) {
+  .hero-grid, .split, .split.flip { grid-template-columns: minmax(0, 1fr); }
+  .topbar nav { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+<link rel="stylesheet" href="agilesynth/live.css">
 </head>
 <body>
-  <!-- the home screen: a tab bar (Home, then one tab per open app) and the app icons. Each app opens in a tab of its own
-       (app.html in a frame), so several can be open at once, two Draw tabs side by side included; see js/shell.js. -->
-  <header class="bar">
-    <span class="brand">AgileCHEM</span>
-    <button class="tab home-tab active" id="homeTab">Home</button>
-    <div class="strip" id="strip" aria-label="Open apps"></div>
-    <span class="app-version" id="appVersion"></span>
-  </header>
 
-  <main class="home" id="home">
-    <div class="grid" id="grid">
-      <button class="app" data-app="draw" title="Draw: molecules, arrows and text on a page">
-        <span class="icon" style="--g1:#ff9f43;--g2:#ff5a5f">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <g transform="rotate(45 32 32)">
-              <rect x="25" y="8" width="14" height="10" rx="3" fill="#f7a1c4"/>
-              <rect x="25" y="16" width="14" height="4" fill="#e4e4e4"/>
-              <rect x="25" y="20" width="14" height="26" fill="#ffe066"/>
-              <rect x="32" y="20" width="7" height="26" fill="#fcc419"/>
-              <path d="M25 46h14l-7 12z" fill="#f4d6a8"/>
-              <path d="M29.7 54h4.6L32 58z" fill="#333"/>
-            </g>
-          </svg>
-        </span>
-        <span class="name">Draw</span>
-      </button>
-      <button class="app" data-app="sketcher" title="Sketcher: draw a structure, then name it, export it or send it on">
-        <span class="icon" style="--g1:#5aaeff;--g2:#2f5fe0">
-          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 15l15 8.5v17L32 49l-15-8.5v-17z" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="name">Sketcher</span>
-      </button>
-      <button class="app" data-app="mol" title="Molecule: a structure in 2D and 3D, with its properties">
-        <span class="icon" style="--g1:#b794ff;--g2:#7442e0">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 32L17 22M32 32L47 22M32 32L19 45M32 32L46 44" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
-            <circle cx="32" cy="32" r="7" fill="#fff"/><circle cx="16" cy="21" r="5" fill="#fff"/><circle cx="48" cy="21" r="5" fill="#fff"/>
-            <circle cx="18" cy="46" r="5" fill="#fff"/><circle cx="47" cy="45" r="5" fill="#fff"/>
-          </svg>
-        </span>
-        <span class="name">Molecule</span>
-      </button>
-      <button class="app" data-app="retro" title="Retrosynthesis: plan a synthesis back to things you can buy">
-        <span class="icon" style="--g1:#3ee0c6;--g2:#109a85">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M14 33h22M22 25l-8 8 8 8M36 33l10-11M36 33l10 11" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="47" cy="20" r="4.5" fill="#fff"/><circle cx="47" cy="46" r="4.5" fill="#fff"/>
-          </svg>
-        </span>
-        <span class="name">Retrosynthesis</span>
-      </button>
-      <button class="app" data-app="reactions" title="Reactions: starting materials and a reagent in, the product out">
-        <span class="icon" style="--g1:#74dd90;--g2:#22a24a">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M16 21v22" stroke="#fff" stroke-width="3" stroke-dasharray="3 4" stroke-linecap="round"/>
-            <circle cx="16" cy="19" r="5" fill="#fff"/><circle cx="16" cy="45" r="5" fill="#fff"/>
-            <path d="M24 32h13M32 26.5l5.5 5.5-5.5 5.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="47" cy="32" r="7.5" fill="#fff"/>
-          </svg>
-        </span>
-        <span class="name">Reactions</span>
-      </button>
-      <button class="app" data-app="simulate" title="Simulate: published experiments on a 3D bench">
-        <span class="icon" style="--g1:#ff86a6;--g2:#e3245a">
-          <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="3.6"/><path d="M27 23.5v17L41 32z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="name">Simulate</span>
-      </button>
-      <button class="app" data-app="possib" title="Possibilities: what the chemicals on your shelf can make">
-        <span class="icon" style="--g1:#fcd25e;--g2:#e8951c">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 18L19 45M32 18v27M32 18l13 27" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="32" cy="17" r="5.5" fill="#fff"/><circle cx="19" cy="46" r="4.5" fill="#fff"/><circle cx="32" cy="46" r="4.5" fill="#fff"/><circle cx="45" cy="46" r="4.5" fill="#fff"/>
-          </svg>
-        </span>
-        <span class="name">Possibilities</span>
-      </button>
-      <button class="app" data-app="valid" title="Validation: how accurate is the reaction engine? Measured against recorded reactions">
-        <span class="icon" style="--g1:#8ea2c0;--g2:#4a5d7e">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 13l16 6v12c0 10-7 17-16 20-9-3-16-10-16-20V19z" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>
-            <path d="M24.5 32.5l5.5 5.5 10-11" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <span class="name">Validation</span>
-      </button>
-      <button class="app" data-app="knowledge" title="Tables: the reference tables of chemistry, biochemistry and medicine AgileSynth reads">
-        <span class="icon" style="--g1:#c0a68e;--g2:#7e5f4a">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <rect x="15" y="16" width="34" height="32" rx="3" fill="none" stroke="#fff" stroke-width="3.2"/>
-            <path d="M15 26h34M15 37h34M28 16v32" stroke="#fff" stroke-width="2.6"/>
-          </svg>
-        </span>
-        <span class="name">Tables</span>
-      </button>
+<!-- the AgileCHEM apps, running live under the page (live.css, live.js) -->
+<div class="stage" id="stage" aria-hidden="false"><p class="loading">Starting AgileCHEM…</p></div>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">AgileSynth <span>Agile Chemistry Synthesis Model</span></div>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#drawing">Draw</a>
+      <a href="#make">Make</a>
+      <a href="#measure">Measure</a>
+      <a href="#body">Body</a>
+      <a href="#known">Known</a>
+      <a href="#accuracy">Accuracy</a>
+      <a href="#trust">Trust</a>
+      <a href="#sources">Sources</a>
+    </nav>
+    <div class="apps" id="dock" role="group" aria-label="The AgileCHEM app running behind the page">
+      <span class="label"><span class="dot"></span>Live</span>
+      <div class="seg">
+        <button type="button" data-app="sketcher" aria-pressed="true">Sketcher</button>
+        <button type="button" data-app="draw" aria-pressed="false">Draw</button>
+        <button type="button" data-app="mol" aria-pressed="false">Molecule</button>
+      </div>
+      <button class="btn primary" type="button" data-live-toggle aria-pressed="false">Try it live</button>
+      <a class="btn" href="apps.html" title="AgileCHEM's home screen: every app (Retrosynthesis, Reactions, Simulate, Tables …)">All apps</a>
     </div>
-    <footer class="foot">
-      <a class="link" href="credits.html" target="_blank" rel="noopener">Credits &amp; Disclaimer</a>
-    </footer>
-  </main>
+  </div>
+</header>
 
-  <div class="frames" id="frames"></div>
+<div class="tour" id="tour">
 
-  <script src="js/version.js?v=1.2.1"></script>
-  <script src="js/shell.js?v=1.2.1"></script>
+<div class="hero" data-app="sketcher">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">One page · Python 3 · nothing fetched</p>
+        <h1>Draw a molecule.<br><em>Everything else follows.</em></h1>
+        <p class="lede">AgileSynth labels every atom as you draw, cuts the molecule where chemists would cut it,
+          plans a route back to things you can buy, writes the bench procedure for each step, predicts the spectra you
+          would run to check it, reads what it would do in the body, and shows what the open databases already know
+          about it. All of it on your own computer, offline.</p>
+        <div class="specs">
+          <span class="spec">4,735,254-entry library</span>
+          <span class="spec">4.6M molecules on file</span>
+          <span class="spec">60 reference tables</span>
+          <span class="spec">MIT licence</span>
+        </div>
+      </div>
+      <figure class="plate">
+        <img src="agilesynth/shots/crop_draw.png" alt="Propranolol drawn in AgileSynth: the naphthalene ring, the ether oxygen with its lone pairs, the secondary alcohol and the isopropylamine." width="640" height="360">
+        <figcaption><b>Propranolol</b>, drawn on the left-hand page. Every figure below is this same molecule, read by a different part of the program.</figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
+
+<div class="window" data-app="sketcher">
+  <p class="tag"><span class="dot"></span><span><b>Sketcher</b>, live behind this page — draw a structure, then name it, export it or send it on</span><button class="btn primary" type="button" data-try="sketcher">Try it</button></p>
+</div>
+
+<section id="features" data-app="mol">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">Everything in it</p>
+      <h2>Every page of the program, and what each is backed by</h2>
+      <p class="prose">AgileSynth is one window with a page for each question a chemist asks of a molecule. Draw it
+        once; every page below reads the same molecule. Each card says what the page does and the measurement or
+        source that backs it, with a link to the document that sets it out.</p>
+    </div>
+    <div class="cards feats">
+      <div class="card feat">
+        <span class="tag">Draw</span>
+        <h3>Draw</h3>
+        <p class="feat-what">Every label of every atom, as you draw</p>
+        <p>Atoms, bonds, rings (3–7, benzene), charges, ±H that makes radicals and ions correctly, undo/redo. <b>Random</b> draws a real molecule from all 4,735,254 library entries; <b>Add to database</b> keeps it.</p>
+        <p class="proof"><span>Backed by</span> Labels match AgileCHEM's on 490,347 of 490,347 atoms (18,155 molecules), apart from documented corrections — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/LABELS_validation.md">LABELS_validation.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Molecule</span>
+        <h3>Labels</h3>
+        <p class="feat-what">16 views of every atom, each with its method</p>
+        <p>R/S and E/Z (CIP), hybridization, formal and Gasteiger partial charge, IUPAC 2016 oxidation state, lone pairs, pKa, steric hindrance (0–100 %Vbur), Hammett σ, Taft σ*/Es, bond angles, Kier–Hall E-state — plus pKa grade, pH 7, GFN2-xTB charges, tautomers and more from the code.</p>
+        <p class="proof"><span>Backed by</span> CIP 1,127 of 1,200 right on Hanson et al. 2018; pKa mean error 0.26 (211 molecules held out); bond angles RMS 0.84° vs NIST; E-state = RDKit on 231,254 atoms — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/LABELS_validation.md">LABELS_validation.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Codes</span>
+        <h3>AG4 · Agiles² · Agiles³</h3>
+        <p class="feat-what">One line that carries the whole molecule</p>
+        <p>An AG4 code holds the structure, every label, 3D shape, identifiers and database lines, with a check line that proves it is whole. An Agiles³ picture prints it all as A4 sheets: every label panel, fragments, a retrosynthesis, its information.</p>
+        <p class="proof"><span>Backed by</span> Formats documented line by line — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/AG4_format.md">AG4_format.md</a>, <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/AGILES3_format.md">AGILES3_format.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Lookup</span>
+        <h3>Lookup</h3>
+        <p class="feat-what">IUPAC ⇄ SMILES ⇄ AG4 ⇄ Agiles², offline</p>
+        <p>Type a name in any writing style (2-heptanone = heptan-2-one) or a SMILES and get the others, with the molecule drawn underneath so you can check it by eye.</p>
+        <p class="proof"><span>Backed by</span> Searches AgileCHEM's own 18,155 drawings, then the whole 4,735,254-entry library</p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Database</span>
+        <h3>Database</h3>
+        <p class="feat-what">Everything on file about a molecule</p>
+        <p>4.6 million molecules, 59,000 proteins, 1.4 million patents: what it is, what it is used for, approvals, Orange Book patents and expiry, biology, chemistry, literature — and which of <b>your own files</b> mention it.</p>
+        <p class="proof"><span>Backed by</span> Read from ChEMBL, ChEBI, SureChEMBL, UniProt, the PDB and openFDA — see the sources below; <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/DATABASE.md">DATABASE.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Fragment</span>
+        <h3>Fragment</h3>
+        <p class="feat-what">Cut where a chemist would cut</p>
+        <p>The molecule split into its pieces at the bonds common reactions make, each piece with its own code and the database molecules that hold it.</p>
+        <p class="proof"><span>Backed by</span> 72.4% of bonds real steps made are cuts (88.7% counting alternatives), on 25,002 held-out patent reactions — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/FRAGMENTS_evaluation.md">FRAGMENTS_evaluation.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Plan</span>
+        <h3>Retrosynthesis</h3>
+        <p class="feat-what">Routes back to what you can buy, graded</p>
+        <p>Its own planner from 529,014 patent reactions, with RetroChimera and AiZynthFinder beside it (A++ when all three agree). Each route is graded with what the grade is made of, and ends where one of 606,147 vendor-listed compounds can be bought.</p>
+        <p class="proof"><span>Backed by</span> Chemists' building blocks among the first ten proposals 65.5% of the time; routes that can be acted on 68.5% on 100 medicines — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/REACTIONS_evaluation.md">REACTIONS_evaluation.md</a>, <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/VENDOR_index.md">VENDOR_index.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Plan</span>
+        <h3>Explain Step</h3>
+        <p class="feat-what">The procedure, not just the arrow</p>
+        <p>For any step: a reagent table with amounts for 1.00 g, the balanced equation, the apparatus, numbered lab steps with what you should see at each, and the mechanism.</p>
+        <p class="proof"><span>Backed by</span> Coverage measured on 600 random ChEMBL medicines and research compounds — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/EXPLAIN_coverage.md">EXPLAIN_coverage.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Plan</span>
+        <h3>Reactions</h3>
+        <p class="feat-what">Run the experiment forwards</p>
+        <p>Reactants plus the reagents, solvent and catalyst you would use give the product, with conditions from patents and the Open Reaction Database; rings closed by 70 templates of 25 kinds.</p>
+        <p class="proof"><span>Backed by</span> 64.0% top-1 on 5,000 held-out patent reactions with their reagents; 317 textbook expectations and 351 ring-closure checks all pass — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/REACTIONS_evaluation.md">REACTIONS_evaluation.md</a>, <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/RINGS_evaluation.md">RINGS_evaluation.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Plan</span>
+        <h3>Cycle</h3>
+        <p class="feat-what">Everything this molecule could be put through</p>
+        <p>Given one molecule and nothing else, the reactions it could go into, each with a partner and conditions chemists use.</p>
+        <p class="proof"><span>Backed by</span> The reaction chemists used is in the top five 92–94% of the time, on 20,000 patent molecules — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/CYCLE_evaluation.md">CYCLE_evaluation.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Measure</span>
+        <h3>Predict NMR</h3>
+        <p class="feat-what">¹H and ¹³C, with multiplets and couplings</p>
+        <p>The predicted spectrum, each signal with shift, integration, multiplet, J and the atoms it belongs to; cis/trans read from the drawing.</p>
+        <p class="proof"><span>Backed by</span> ¹³C median error 2.3 ppm on 355,460 carbons; ¹H 0.16 ppm on 119,497 (nmrshiftdb2) — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/NMR_IR_evaluation.md">NMR_IR_evaluation.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Measure</span>
+        <h3>Predict IR</h3>
+        <p class="feat-what">The bands to expect, and the regions that should be empty</p>
+        <p>Each band with its position, strength, vibration and the atoms responsible; strain and conjugation on a C=O.</p>
+        <p class="proof"><span>Backed by</span> 95% of predicted strong bands are present in 92 NIST spectra — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/NMR_IR_evaluation.md">NMR_IR_evaluation.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Measure</span>
+        <h3>Physical properties</h3>
+        <p class="feat-what">Estimated, with the measured value beside it</p>
+        <p>Boiling and melting point, density, solubility and pKa, with literature values (Bradley Open Melting Point Dataset, DrugBank and others) shown in green.</p>
+        <p class="proof"><span>Backed by</span> Every measured value carries its source</p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Measure</span>
+        <h3>Derivatives</h3>
+        <p class="feat-what">Proving what a compound is</p>
+        <p>The classical derivative to make, its route, an outline procedure, the hazard, and the literature melting points.</p>
+        <p class="proof"><span>Backed by</span> Melting points from the Jean-Claude Bradley Open Melting Point Dataset (CC0)</p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Body</span>
+        <h3>Medicinal Properties</h3>
+        <p class="feat-what">Its journey through the body, in five stages</p>
+        <p>Getting in (logD, polar surface, Lipinski, Veber), where it goes (charge at pH 7.4, brain, protein binding), what it hits (ChEMBL), how it is broken down (16 liver sites, the metabolites), how it leaves — with structural alerts and how common each is in approved drugs.</p>
+        <p class="proof"><span>Backed by</span> logD mean error 0.63 on 14 medicines chosen to strain it; 600 of 600 random ChEMBL molecules read, a metabolite found for 97% — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/LOGD_audit.md">LOGD_audit.md</a>, <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/MEDICINAL_coverage.md">MEDICINAL_coverage.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Body</span>
+        <h3>Bio Pathways</h3>
+        <p class="feat-what">How it could act, and through which pathways</p>
+        <p>Hydrogen-bond donors and acceptors, aromatic faces and charged centres, its shape, the targets the closest measured molecules bind, and where those targets are expressed.</p>
+        <p class="proof"><span>Backed by</span> Targets from measured ChEMBL neighbours, expression from Bgee — <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/TARGETS_and_clearance.md">TARGETS_and_clearance.md</a>, <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/EXPRESSION_coverage.md">EXPRESSION_coverage.md</a></p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Known</span>
+        <h3>Reference tables</h3>
+        <p class="feat-what">60 tables, 337,363 rows</p>
+        <p>Elements and isotopes, bond and formation enthalpies, JANAF, reduction potentials, solvents, protecting groups, structural alerts, ICH limits, GHS hazards, enzymes, amino acids, genetic codes — all browsable here on the <a href="apps.html#knowledge">Tables</a> page.</p>
+        <p class="proof"><span>Backed by</span> Each table's header names where every value came from and how to cite it</p>
+      </div>
+      <div class="card feat">
+        <span class="tag">Setup</span>
+        <h3>Extras</h3>
+        <p class="feat-what">Tells you what would make it better</p>
+        <p>Each page says what optional software it would use (RDKit, RetroChimera, AiZynthFinder, SyGMa, Node.js), what it gives, what it costs and the command — and installs nothing for you.</p>
+        <p class="proof"><span>Backed by</span> Runs on Python 3 alone; everything else is optional</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="window" data-app="mol">
+  <p class="tag"><span class="dot"></span><span><b>Molecule</b>, live behind this page — propranolol in 2D and 3D, with every label and property</span><button class="btn primary" type="button" data-try="mol">Try it</button></p>
+</div>
+
+<section id="drawing" data-app="mol">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">01 · Draw and label</p>
+      <h2>Every label of every atom, while you draw</h2>
+      <p class="prose">The drawing is on the left and the labelled molecule on the right, redrawn as you go. Ten
+        label types sit round each atom — R/S and E/Z, hybridization, formal charge, partial charge, oxidation state,
+        lone pairs, pKa, steric hindrance, electronic effect and Taft σ*/Es — with a steric number from 0 (open) to 100
+        (buried) at every atom (percent buried volume, as Cavallo's SambVca defines it), and the side panel says how each
+        one was worked out, which paper it comes from and how it measured up against outside reference data. The <strong>AG4 code</strong> under the drawing is written as you
+        draw: the quick code (structure and labels) after every change, the full code (the program's database lines and
+        3D shapes) a moment after you stop; the <strong>Agiles² code</strong>, made from it, carries every label, the
+        MMFF94 3D model and every bond angle.</p>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/main.png" alt="The AgileSynth main window: the drawing tools and canvas on the left, the labelled molecule in the middle with coloured labels round every atom, and the identifiers panel on the right." width="1600" height="940" loading="lazy">
+      <figcaption>The one page. Drawing on the left, labels in the middle, identifiers and methods on the right.</figcaption>
+    </figure>
+    <div class="split">
+      <div class="prose">
+        <h3>Codes that carry the whole molecule</h3>
+        <p>An Agiles² code is worked out from the structure alone, so a molecule nobody has drawn before gets one too.
+          The same drawing gives the same code on any computer with Python 3.12 or later. <code>docs/agiles2_read.py</code>
+          is a one-file reader, standard library only, that prints everything inside one.</p>
+        <p>Given only the structures of AgileCHEM's own drawings (18,155 molecules), the label engine reproduces AgileCHEM's own
+          label on all <strong>490,347 atoms</strong> across all ten types — except where a better source disagrees, and
+          each of those corrections is listed with its citation.</p>
+      </div>
+      <div class="stack">
+        <div class="codeline"><b>AG4:</b>pVnbcts4En3nV_SjXCMqBHiPax5kJx5nE8fZOKmZeYRISMKYF4Wk7GhrP3…</div>
+        <figure class="plate narrow">
+          <img src="agilesynth/shots/crop_labels.png" alt="Close-up of the labelled propranolol: every atom ringed in its own colour with hybridization, partial charge, oxidation state, lone pairs and pKa written beside it." width="350" height="700" loading="lazy">
+          <figcaption>Hover an atom and it lists every label it has, its bond angles, and where its pKa came from.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="window" data-app="mol">
+  <p class="tag"><span class="dot"></span><span><b>Molecule</b>, live behind this page — propranolol in 2D and 3D, with every label and property</span><button class="btn primary" type="button" data-try="mol">Try it</button></p>
+</div>
+
+<section id="make" data-app="draw">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">02 · Make it</p>
+      <h2>A route back to what you can buy, and what to do at the bench</h2>
+      <p class="prose">Retrosynthesis takes the molecule apart at the bonds real syntheses make, checks each step by
+        running it forwards, and searches back to building blocks with a Monte Carlo tree search rather than always
+        taking the best-ranked cut. With <strong>RetroChimera</strong> (Microsoft Research) and
+        <strong>AiZynthFinder</strong> (MolecularAI) installed, all three planners propose steps together and every
+        route says who proposed it.</p>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/retrosynthesis.png" alt="The Retrosynthesis page: six graded routes listed down the left, and the chosen two-step route drawn on the right — epichlorohydrin and isopropylamine, then 1-naphthol — ending at propranolol." width="1600" height="940" loading="lazy">
+      <figcaption>Asked for propranolol, it comes back with six ways and puts first the one industry uses: <b>epoxide
+        opening, then a Williamson ether synthesis</b>. Both building blocks are badged <em>Buy</em>; the target is
+        boxed in black.</figcaption>
+    </figure>
+    <div class="split">
+      <div class="prose">
+        <h3>A grade that says what it is made of</h3>
+        <p>Every route carries a grade from A++ to F, weighing equally how well it can be repeated — has each step
+          been done, are its conditions known — and how likely it is to give the molecule, its steps' chances
+          multiplied. Under each arrow are two numbers to two decimals: how likely the step is to work, and the yield
+          to expect.</p>
+        <p>Neither number is asserted. Hover an arrow and it unpacks itself: the step's grade and where the points
+          came from, how many patent reactions stand behind it, the median yield of its kind, who proposed it, and a
+          reminder that patents report the runs that worked.</p>
+      </div>
+      <div class="stack">
+        <div class="grades">
+          <span class="grade"><span class="chip" style="background:#D9B45F">A++</span> all three planners agree, end to end</span>
+          <span class="grade"><span class="chip" style="background:#5FAE7A">A+</span> every step precedented, conditions known</span>
+          <span class="grade"><span class="chip" style="background:#C97B4A">C</span> gaps a chemist has to fill</span>
+          <span class="grade"><span class="chip" style="background:#B6BEBB">F</span> no way through yet</span>
+        </div>
+        <div class="readout">
+          <div class="row"><span class="k">A building block is</span><span class="v"><b>Buy</b> · <b>made in an earlier step</b> · <b>check a supplier</b> · <b>no route found</b></span></div>
+          <div class="row"><span class="k">Catalogue</span><span class="v"><b>606,147</b> compounds four suppliers list, shipped as a file; badged <em>check a supplier</em>, never <em>buy</em></span></div>
+          <div class="row"><span class="k">The search</span><span class="v">Monte Carlo tree search, so it follows the disconnections that have been leading somewhere instead of always taking the best-ranked cut</span></div>
+        </div>
+      </div>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/retro_why.png" alt="A panel over the route explaining a step's numbers: where its grade came from, the median yield of its kind over 2,486 patent reactions, the Marcus barrier note, and who proposed it." width="1600" height="940" loading="lazy">
+      <figcaption>The same route with one arrow's numbers opened up: 68.04% expected yield is <b>the median over
+        2,486 patent reactions</b> of that kind, and the barrier line says plainly that the Marcus curve was never
+        tested in solution.</figcaption>
+    </figure>
+    <div class="stack">
+      <div class="prose">
+        <h3>Explain Step: the procedure, not just the arrow</h3>
+        <p>For each step, AgileSynth writes out the <strong>reagent table</strong> — role, equivalents, and the amount
+          to measure out for 1.00 g of the limiting reactant — the balanced equation, the <strong>apparatus</strong> to
+          set up first, the <strong>procedure in order</strong> with what to expect to see at each stage, how to
+          <strong>check</strong> the product, what else is formed, and the <strong>mechanism</strong> drawn with curly
+          arrows on the step's own molecules.</p>
+        <p>Procedures are written by hand for all <strong>166 named reactions</strong> of the patent index, in 37
+          families, each checked against a real patent reaction. Every other step gets one assembled from the bench:
+          the reagents, solvent, temperature and time real runs of its kind used. Nine kinds of mechanism are drawn,
+          covering 93% of the index; the rest give their stages in words.</p>
+      </div>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/retrosynthesis_explain.png" alt="Explain Step: a reagent table with equivalents and amounts for 1.00 g, the balanced equation, the apparatus, numbered lab steps each with what to expect, and a panel of what the step is based on." width="1600" height="940" loading="lazy">
+      <figcaption>Step 1 explained. On the right, what it rests on: <b>1,580 patent reactions</b> of this kind, 70 °C
+        over 374 runs in the Open Reaction Database, 8 hours, a median yield of 63% over 735 — and the three closest
+        patents by number, to go and read.</figcaption>
+    </figure>
+    <div class="stack">
+      <div class="prose">
+        <h3>Reactions: run the experiment forwards</h3>
+        <p>Put in up to ten molecules, type the reagents the way chemists write them — <code>LiAlH4</code>,
+          <code>4 M HCl in dioxane</code>, <code>mCPBA (1.1 eq)</code> — and AgileSynth predicts the product from what
+          those reagents do, at every site, under those conditions. DIBAL-H at −78 °C stops at the aldehyde and warmer
+          gives the alcohol; SOCl₂ makes the acid chloride, and in methanol the methyl ester; NBS brominates the ring,
+          and with AIBN the benzylic carbon.</p>
+        <p>As you pick a reagent, a line underneath says how it is usually run and what patent chemists actually ran
+          it in, and <strong>Use</strong> fills those into the fields you left blank. Everything else the molecules
+          could do is listed under the prediction, each with its product, what leaves, how many patents did it, and
+          what would get in the way.</p>
+      </div>
+      <figure class="plate">
+        <img src="agilesynth/shots/reactions.png" alt="The Reactions page: 1-naphthol and the chloro amino alcohol as reactants, K2CO3 in DMF at 60 °C, and the predicted Williamson ether synthesis giving propranolol, with 28 other possible reactions listed beneath." width="1600" height="940" loading="lazy">
+        <figcaption>The route's second step, run forwards: 1-naphthol, the chloro amino alcohol, K₂CO₃ in DMF at 60 °C.
+          The star is the prediction — a Williamson ether synthesis giving propranolol, <b>4,362 patent reactions</b>
+          behind it — with 28 other things these two could do listed under it.</figcaption>
+      </figure>
+    </div>
+    <div class="stack">
+      <figure class="plate">
+        <img src="agilesynth/shots/fragment.png" alt="The Fragment page: propranolol drawn with each of its four pieces in its own colour, cut bonds snipped, alternative cuts dashed, and the pieces listed on the right with how many database molecules hold each." width="1600" height="940" loading="lazy">
+        <figcaption>Four pieces, cut at the Grignard, amine N-alkyl and ether bonds, with three alternative cuts dashed
+          — and the molecule it shares most with named underneath: <b>1-[(oxiran-2-yl)methyloxy]naphthalene</b>, the
+          epoxide the real synthesis goes through.</figcaption>
+      </figure>
+      <div class="prose">
+        <h3>Cut where a chemist would cut</h3>
+        <p>The fragment engine breaks a molecule at amide, ester, carbamate, ether, aryl–aryl, sulfonamide, Suzuki,
+          Sonogashira and 30-odd other bonds, and marks the <strong>alternative cut</strong> where a chemist might make
+          the same bond another way — an Ar–O–CH₂R ether by SNAr or by a Williamson synthesis.</p>
+        <p>Checked on 25,002 US patent reactions it was never tuned on: <strong>72.4%</strong> of the bonds a real step
+          made are cuts, and <strong>88.7%</strong> are cuts or alternatives.</p>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="prose">
+        <h3>Cycle: everything this molecule could be put through</h3>
+        <p>Step through the reactions that fit the molecule in front of you, the 50 kinds chemists use most first. Over
+          the arrow, the conditions as a textbook writes them; under it, what is stored for that reaction and which
+          other molecule it needs — with the partner patent chemists reached for most often, and how many reactions
+          that figure comes from.</p>
+        <p>The page is careful about what it is claiming: a card says plainly when it is <em>the kind of reaction this
+          molecule's groups allow, with a partner that stands for its kind</em>, rather than a reaction anyone has run
+          on this very molecule.</p>
+      </div>
+      <figure class="plate">
+        <img src="agilesynth/shots/cycle.png" alt="The Cycle page: propranolol on the left, a reductive amination arrow in the middle with NaBH(OAc)3 in methanol, and the N-benzyl product on the right, with notes on what chemists use underneath." width="1600" height="940" loading="lazy">
+        <figcaption>Reaction 4 of 30 for propranolol: a reductive amination with benzaldehyde — <b>the partner used in
+          400 of the patent reactions read for this</b> — and the solvents and reagents taken from 8,096 runs of that
+          kind.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<div class="window" data-app="draw">
+  <p class="tag"><span class="dot"></span><span><b>Draw</b>, live behind this page — the route to propranolol, on a page you can edit</span><button class="btn primary" type="button" data-try="draw">Try it</button></p>
+</div>
+
+<section id="measure" data-app="mol">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">03 · Measure it</p>
+      <h2>The spectra and properties you would check it against</h2>
+      <p class="prose">Predict NMR draws the ¹H and ¹³C spectra at the spectrometer frequency you choose and lists every
+        signal with its shift, integration, multiplet, coupling constants, its atoms, and how the shift was reached —
+        the base value and each increment added. Predict IR gives every band the molecule's groups produce, and says
+        which regions should be empty. Nothing to install for either.</p>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/nmr.png" alt="Predict NMR: propranolol with lettered atoms on the left, the predicted proton spectrum drawn across the top, and a table of signals with shift, integration, multiplet, coupling constants and the atoms each belongs to." width="1600" height="940" loading="lazy">
+      <figcaption>Propranolol at 400 MHz: <b>14 ¹H signals and 15 ¹³C signals</b>, each lettered onto the structure and
+        listed with its multiplet, its coupling constants and what it is — <em>ArH, ortho to OR</em>.</figcaption>
+    </figure>
+    <div class="stack">
+      <figure class="plate">
+        <img src="agilesynth/shots/physical.png" alt="Physical Properties: estimated boiling point, melting point, density, solubility and pKa for propranolol, with measured values from DrugBank and other sources listed in green beneath each estimate." width="1600" height="940" loading="lazy">
+        <figcaption>Estimates in black, each naming its method; the <b>22 measured values</b> the databases returned in
+          green underneath, each naming its source. Where a database did not answer, it says so.</figcaption>
+      </figure>
+      <div class="prose">
+        <h3>Estimated, and measured beside it</h3>
+        <p>Boiling and melting point, density, solubility, vapour pressure, flash point, pKa, thermochemistry and
+          critical constants, worked out from the structure with no RDKit needed — Joback for the boiling point,
+          Girolami for density, Wildman–Crippen for logP — and beside each one what PubChem, Wikidata and the NIST
+          Chemistry WebBook have measured.</p>
+        <p>The estimate and the measurement are never merged. Propranolol's melting point comes out at 142 °C from a
+          group sum, with 96 °C measured sitting right under it and the method's own warning that it is good to 40 °C
+          at best. That gap is the point of showing both.</p>
+      </div>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/ir.png" alt="Predict IR: a table of infrared bands for propranolol with position, strength, the vibration and the atoms responsible, and the regions that should be empty." width="1600" height="940" loading="lazy">
+      <figcaption>Every band with where it sits, how strong it is, which vibration it is and which atoms make it.</figcaption>
+    </figure>
+    <div class="stack">
+      <figure class="plate">
+        <img src="agilesynth/shots/derivatives.png" alt="The Derivatives page: the 3,5-dinitrobenzoate of propranolol drawn, with its route, an outline procedure, a hazard warning and the literature melting points found for the compound itself." width="1600" height="940" loading="lazy">
+        <figcaption>Twelve solid derivatives for propranolol's alcohol and amine, each with its route, an outline
+          procedure and the hazard to watch — and its own literature melting points, with the paper each came
+          from.</figcaption>
+      </figure>
+      <div class="prose">
+        <h3>Derivatives: proving what a compound is</h3>
+        <p>The classic qualitative-analysis route. AgileSynth makes the standard solid derivatives of the compound's
+          groups — 2,4-dinitrophenylhydrazones, 3,5-dinitrobenzoates, anilides, sulfonamides and the rest — gives the
+          route and an outline procedure for each, and puts first the ones with a literature melting point to compare
+          yours against.</p>
+        <p>Those values come from a shipped table that holds the Bradley Open Melting Point Dataset <em>and</em> the
+          classic derivative tables, because the open databases hold few of the classic derivatives: butyl
+          3,5-dinitrobenzoate's 64 °C is in none of them. Where there is no literature value, the page says it is an
+          estimate and that an estimate cannot identify anything.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="body" data-app="mol">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">04 · In the body</p>
+      <h2>What it would do, and how it would do it</h2>
+      <p class="prose">Two pages read the same structure in different directions. <strong>Medicinal Properties</strong>
+        follows the molecule's journey — getting in, where it goes, what it hits, how it is broken down, how it leaves.
+        <strong>Bio Pathways</strong> follows the mechanism instead: what a pocket would grip, what would grip it, and
+        what the body does through those proteins.</p>
+    </div>
+    <div class="stack">
+      <figure class="plate">
+        <img src="agilesynth/shots/medicinal.png" alt="Medicinal Properties: logD 0.47, charge +0.99, TPSA 41 square angstroms and weight 259 on the left; on the right, where it goes and what it hits, listing the beta-adrenergic receptors." width="1600" height="940" loading="lazy">
+        <figcaption>Propranolol, read off the structure: <b>logD 0.47</b> and a charge of <b>+0.99</b> at blood pH, so
+          a cation that spreads into tissue — and, from what it was actually measured against, the beta-2 and beta-1
+          adrenergic receptors.</figcaption>
+      </figure>
+      <div class="stack">
+        <div class="readout">
+          <div class="row"><span class="k">Getting in</span><span class="v">logD at blood pH, polar surface, weight, Lipinski and Veber</span></div>
+          <div class="row"><span class="k">Where it goes</span><span class="v">the charge it carries at pH 7.4, from its own pKa engine; whether it could reach the brain</span></div>
+          <div class="row"><span class="k">How it is broken down</span><span class="v">the 16 sites the liver is known to go for, likeliest first — and what the molecule becomes</span></div>
+          <div class="row"><span class="k">Groups to look into</span><span class="v">each with <b>how common it is in approved medicines anyway</b> — an aniline is in 11% of them</span></div>
+        </div>
+        <p class="note">Measured on 600 molecules drawn at random from ChEMBL with salts and mixtures kept, all 600 read
+          end to end. On eight medicines whose logD is known, the number the whole journey turns on is within 0.6 log
+          units on average.</p>
+      </div>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/pathways.png" alt="Bio Pathways: hydrogen-bond donors and acceptors, aromatic faces and charged centres; the molecule's shape; and the handles it carries, each with what grips it and what metabolises it." width="1600" height="940" loading="lazy">
+      <figcaption>One chain of reasoning from the drawing to the clinic. A positive centre and a flat ring together,
+        says the page, are <b>the oldest recognition pattern there is</b> — what the aminergic receptors read, and the
+        hERG channel with them.</figcaption>
+    </figure>
+    <p class="note">Liabilities are kept apart from targets, because hERG, the P450s and plasma protein answer “what
+      might go wrong” rather than “what might this treat”. Where the reading rests on measured molecules, they are
+      listed at the foot so no line has to be taken on trust.</p>
+  </div>
+</section>
+
+<div class="window" data-app="mol">
+  <p class="tag"><span class="dot"></span><span><b>Molecule</b>, live behind this page — propranolol in 2D and 3D, with every label and property</span><button class="btn primary" type="button" data-try="mol">Try it</button></p>
+</div>
+
+<section id="known" data-app="sketcher">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">05 · Already known</p>
+      <h2>What the open databases hold, read from files on your computer</h2>
+      <p class="prose">Every other page works something out. This one reads what is already recorded: type a name, a
+        trade name, a CAS number, a formula, a patent number, a condition, a gene or a UniProt accession, and the
+        record comes back with nothing fetched over the network.</p>
+    </div>
+    <figure class="plate">
+      <img src="agilesynth/shots/database.png" alt="The Database page: 23 matches for propranolol listed on the left with the molecule drawn beneath, and its record on the right under tabs for overview, medicine, patents, biology, chemistry, literature, my files and sources." width="1600" height="940" loading="lazy">
+      <figcaption>Typing <em>propranolol</em> finds <b>23 records</b> — the parent, its hydrochloride, its enantiomers
+        and its metabolites — and opens <b>26 sections</b> on the one chosen: what it is in a curator's own sentence,
+        what it is used for, and that it was approved in 1967.</figcaption>
+    </figure>
+    <div class="cards">
+      <div class="card">
+        <span class="tag">On file</span>
+        <h3>4.6 million molecules</h3>
+        <p>All of ChEMBL and ChEBI, the Protein Data Bank's ligands, and compounds only a patent knows — matched by
+          structure, so a salt finds its parent.</p>
+      </div>
+      <div class="card">
+        <span class="tag">On file</span>
+        <h3>59,000 proteins · 1.4M patents</h3>
+        <p>What each protein does and its sequence; the patents that name a molecule, the earliest of them, and the
+          Orange Book patents with their expiry dates.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Yours</span>
+        <h3>My files</h3>
+        <p>Point it at your own patents and procedures — Word, PDF, Excel, text, Russian included — and every record
+          lists which of them mention its molecule. The index stays on your computer.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Reference</span>
+        <h3>60 tables, 337,363 rows</h3>
+        <p>The chemistry, biochemistry and medicine the program reads rather than has written into it: amino acids and
+          matrices, all 27 genetic codes, every EC number, human metabolism with balanced stoichiometry, CODATA 2022
+          constants, ICH solvent limits, GHS hazards. Each file says where every value came from and how to cite it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="accuracy" data-app="mol">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">06 · Measured, not asserted</p>
+      <h2>How well it actually does</h2>
+      <p class="prose">Each of these was measured on data the pages were not built from, by a script in
+        <code>tests/</code> that anyone can run again. The documents behind them are in <code>docs/</code>.</p>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>What</th><th>Measured on</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="what">Fragment cuts</td>
+            <td>25,002 held-out US patent reactions (USPTO-50K test half)</td>
+            <td><b>72.4%</b> of the bonds a real step made are cuts; <b>88.7%</b> counting alternative cuts</td>
+          </tr>
+          <tr>
+            <td class="what">Retrosynthesis first steps</td>
+            <td>the same 25,002 reactions</td>
+            <td>the building blocks chemists used are the first proposal <b>36.9%</b> of the time and among the first ten <b>65.5%</b>; for reactions in scope, <b>50.7%</b> and <b>81.2%</b></td>
+          </tr>
+          <tr>
+            <td class="what">Routes that can be acted on</td>
+            <td>100 medicines, with the vendor catalogue switched on</td>
+            <td><b>68.5%</b>, up from 25.6% with patents alone; F grades fall from 72% to <b>31%</b></td>
+          </tr>
+          <tr>
+            <td class="what">¹³C shift</td>
+            <td>355,460 assigned carbons in nmrshiftdb2</td>
+            <td>median error <b>2.3 ppm</b>; <b>76%</b> within 5 ppm</td>
+          </tr>
+          <tr>
+            <td class="what">¹H shift</td>
+            <td>119,497 assigned C–H</td>
+            <td>median <b>0.16 ppm</b> (0.10 in CDCl₃); <b>82%</b> within 0.5 ppm</td>
+          </tr>
+          <tr>
+            <td class="what">Infrared bands</td>
+            <td>279 strong bands in 92 NIST spectra</td>
+            <td><b>95%</b> of the strong bands predicted are there — 54% would be by chance; a C=O is within 15 cm⁻¹ two times in three</td>
+          </tr>
+          <tr>
+            <td class="what">Medicinal Properties coverage</td>
+            <td>600 ChEMBL molecules at random, salts and mixtures kept</td>
+            <td>all <b>600</b> read through every stage; a metabolite found for 97% of the medicines</td>
+          </tr>
+          <tr>
+            <td class="what">Labels</td>
+            <td>490,347 atoms of AgileCHEM's own drawings (18,155 molecules), ten label types</td>
+            <td>AgileCHEM's own label on <b>every one</b>, except documented corrections from better sources (a regression check)</td>
+          </tr>
+          <tr>
+            <td class="what">Labels against outside data</td>
+            <td>the CIP validation suite (Hanson et al. 2018), the IUPAC pKa dataset with each molecule held out, NIST gas-phase geometries</td>
+            <td>R/S and E/Z: <b>1,127</b> of 1,200 right, 2 wrong; pKa estimates: mean error <b>0.26</b> (211 molecules); bond angles: RMS <b>0.84°</b> (41 angles)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="caution">
+      <b>What the numbers mean.</b> The NMR page is good enough to see whether a spectrum could be the compound and to
+      know what to expect before running one. It is not good enough to tell two similar structures apart on shifts
+      alone: one carbon in four is out by more than 5 ppm. Yields and success rates are estimated from patents, which
+      report the runs that worked.
+    </div>
+  </div>
+</section>
+
+<section id="trust" data-app="sketcher">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">Why trust it, and why use it</p>
+      <h2>Built so you can check every number it gives you</h2>
+      <p class="prose">A tool is only worth using if you can tell when to believe it. AgileSynth is built around that:
+        what it measures, what it estimates and where each value came from are always on the page.</p>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h3>Measured, not asserted</h3>
+        <p>Every accuracy figure on this page comes from a script in <code>tests/</code> run on data the program was not tuned on — 89 test files, over 1,400 checks — and anyone can run them again. The results are written up in <a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/">docs/</a>.</p>
+      </div>
+      <div class="card">
+        <h3>Checked against independent references</h3>
+        <p>USPTO patent reactions held out from tuning, nmrshiftdb2, NIST spectra and gas-phase geometries, the IUPAC Digitized pKa Dataset, the CIP validation suite (Hanson et al. 2018), RDKit's own implementations, measured logD values.</p>
+      </div>
+      <div class="card">
+        <h3>Says how sure it is</h3>
+        <p>Every label says whether it is measured, estimated or typical; every route grade shows what it is made of; a structural alert says how common it is in approved drugs. Retrosynthesis proposals are labelled as proposals, not validated routes.</p>
+      </div>
+      <div class="card">
+        <h3>Every value has a source</h3>
+        <p>Each data file names what it was built from and its licence (<a href="https://github.com/agile-glitch/AgileSynth/blob/main/DATA_LICENCES.md">DATA_LICENCES.md</a>); each reference table carries its citation; each label type lists its literature references.</p>
+      </div>
+      <div class="card">
+        <h3>Open and inspectable</h3>
+        <p>MIT licence. Every rule, table and weight is in the repository to read, change and reproduce — nothing is a black box behind a server.</p>
+      </div>
+      <div class="card">
+        <h3>Offline and private</h3>
+        <p>Nothing is fetched while you work: your structures, routes and files never leave your computer. It runs on Python 3, free, on Windows, macOS and Linux.</p>
+      </div>
+      <div class="card">
+        <h3>Honest about its limits</h3>
+        <p>The NMR is good enough to check a spectrum could be the compound, not to tell two close isomers apart; yields come from patents, which report what worked. The <a href="https://github.com/agile-glitch/AgileSynth/blob/main/DISCLAIMER.md">disclaimer</a> sets out the rest.</p>
+      </div>
+      <div class="card">
+        <h3>Worth your time</h3>
+        <p>One drawing gives labels, a route with a bench procedure, the spectra to check it by, its fate in the body and what the open databases know — the work of several commercial tools, free and in one place.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sources" data-app="mol">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">Sources</p>
+      <h2>Where the data comes from</h2>
+      <div class="prose"><p>Open, citable sources, shipped as files with the program and read on your computer. The full
+        list, with every licence and what share-alike means for each file, is in
+        <a href="https://github.com/agile-glitch/AgileSynth/blob/main/DATA_LICENCES.md">DATA_LICENCES.md</a>; each reference table names its own source.</p></div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Source</th><th>What AgileSynth takes from it</th><th>Licence</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://doi.org/10.6084/m9.figshare.5104873">US patent reactions (D. M. Lowe, 1976–2016; USPTO-MIT, USPTO-50K)</a></td><td>529,014 reactions with conditions and reported yields: routes, reactions, cycle</td><td>CC0</td></tr>
+          <tr><td><a href="https://open-reaction-database.org">Open Reaction Database</a></td><td>temperatures, times and yields real reactions were run at</td><td>CC BY-SA 4.0</td></tr>
+          <tr><td><a href="https://www.ebi.ac.uk/chembl/">ChEMBL (EMBL-EBI)</a></td><td>approved drugs, indications, measured activity against targets, structures</td><td>CC BY-SA 3.0</td></tr>
+          <tr><td><a href="https://www.ebi.ac.uk/chebi/">ChEBI</a></td><td>what a compound is, its roles, names, CAS numbers, natural sources</td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://www.surechembl.org">SureChEMBL</a></td><td>1.4 million patents naming a molecule</td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://www.uniprot.org">UniProtKB/Swiss-Prot</a></td><td>what each protein does, its sequence and diseases</td><td>CC BY 4.0</td></tr>
+          <tr><td><a href="https://www.wwpdb.org/data/ccd">wwPDB Chemical Component Dictionary</a></td><td>the ligands of the Protein Data Bank</td><td>CC0</td></tr>
+          <tr><td><a href="https://open.fda.gov">openFDA FAERS, via Open Targets</a></td><td>adverse events reported for a drug more often than chance</td><td>public domain / CC0</td></tr>
+          <tr><td><a href="https://pubchem.ncbi.nlm.nih.gov">PubChem (US National Library of Medicine)</a></td><td>which vendors list a compound: 606,147 compounds, six vendors</td><td>public domain</td></tr>
+          <tr><td><a href="https://www.bgee.org">Bgee</a></td><td>where each protein target is expressed, by tissue and cell type</td><td>CC0</td></tr>
+          <tr><td><a href="https://doi.org/10.5281/zenodo.7236452">IUPAC Digitized pKa Dataset v2.4a (Zheng &amp; Lafontant-Joseph)</a></td><td>11,758 measured pKa values for 8,894 molecules</td><td>CC BY-NC 4.0</td></tr>
+          <tr><td><a href="https://doi.org/10.6084/m9.figshare.1031637">Jean-Claude Bradley Open Melting Point Dataset</a></td><td>literature melting points, each with its source</td><td>CC0</td></tr>
+          <tr><td><a href="https://doi.org/10.1002/(SICI)1096-987X(199604)17:5/6%3C490::AID-JCC1%3E3.0.CO;2-P">MMFF94 (Halgren 1996)</a></td><td>the force field for every 3D shape and bond angle</td><td>published parameters</td></tr>
+          <tr><td><a href="https://github.com/agile-glitch/AgileSynth/blob/main/docs/LABELS_validation.md">Hammett, Taft, Kier–Hall, Cavallo (SambVca)</a></td><td>σ, σ*/Es, E-state and buried-volume definitions behind the labels</td><td>literature</td></tr>
+          <tr><td><a href="https://github.com/agile-glitch/AgileSynth/blob/main/DATA_LICENCES.md">Optional software: RDKit, RetroChimera, AiZynthFinder, SyGMa</a></td><td>properties and InChI; two external retrosynthesis planners; metabolism rules (run as a separate program)</td><td>BSD · own · MIT · GPL-3.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="install" data-app="sketcher">
+  <div class="wrap stack">
+    <div class="sec-head">
+      <p class="eyebrow">07 · Running it</p>
+      <h2>Python 3, and nothing else required</h2>
+    </div>
+    <div class="split">
+      <div class="prose">
+        <p>Download the repository, then double-click <code>AgileSynth.bat</code> on Windows or
+          <code>AgileSynth.command</code> on macOS — or run <code>python agilesynth.py</code>. Tkinter ships with
+          Python on Windows and macOS; on Linux, install <code>python3-tk</code>. The reaction index unpacks itself
+          the first time a page needs it.</p>
+        <p>Three things are optional, and each installs from a button inside the program, onto the very Python it is
+          running on: <strong>RDKit</strong> for the full Properties tab and any SMILES,
+          <strong>RetroChimera</strong> and <strong>AiZynthFinder</strong> for the two external route planners. A
+          route all three planners agree on end to end is the strongest sign AgileSynth can give.</p>
+      </div>
+      <div class="readout">
+        <div class="row"><span class="k">Needs</span><span class="v">Python 3 with tkinter</span></div>
+        <div class="row"><span class="k">Network</span><span class="v">none — the databases ship as files; only measured physical values are looked up online, and that can be switched off</span></div>
+        <div class="row"><span class="k">Optional</span><span class="v">RDKit · RetroChimera · AiZynthFinder · Node.js or OPSIN for names · ffmpeg for procedure films</span></div>
+        <div class="row"><span class="k">Licence</span><span class="v">MIT for the code and AgileSynth's own data; the share-alike data sits in files of its own</span></div>
+      </div>
+    </div>
+    <div class="disclaimer">
+      <p class="eyebrow">Before you use it</p>
+      <p><strong>AgileSynth gives hypotheses, not answers.</strong> Everything it shows is worked out from the
+        structure or estimated from patent reactions, which report the runs that worked. A route may fail, a yield may
+        be nowhere near what you get, and a procedure it writes is a starting point, not a validated method and not a
+        risk assessment. Chemical synthesis is dangerous: work only to your own risk assessment, with the safety data
+        sheet for every substance and the supervision your work requires. Nothing here is medical advice.
+        <strong>No warranty is given and no liability is accepted</strong> for chemistry that does not work or for any
+        injury, illness or damage. Use it entirely at your own risk.</p>
+      <p style="font-size:0.8125rem;color:var(--ink-2)">The whole of it is in <code>DISCLAIMER.md</code>, and in the
+        program under ⚠ Disclaimer, shown to be accepted the first time a copy is run.</p>
+    </div>
+  </div>
+</section>
+
+<div class="window" data-app="sketcher">
+  <p class="tag"><span class="dot"></span><span><b>Sketcher</b>, live behind this page — draw a structure, then name it, export it or send it on</span><button class="btn primary" type="button" data-try="sketcher">Try it</button></p>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p><strong style="color:var(--ink)">AgileSynth</strong> — Agile Chemistry Synthesis Model.</p>
+      <p>Screenshots on this page are the program itself, reading one molecule: propranolol.</p>
+      <p>Behind the page: AgileCHEM's Sketcher, Draw and Molecule apps, running live in your browser on the same
+        molecule (pick one top right, then <b>Try it live</b>). <a href="apps.html">Open AgileCHEM on its own</a>, with every app.</p>
+    </div>
+    <ul>
+      <li><a href="https://github.com/agile-glitch/AgileSynth">The repository on GitHub</a></li>
+      <li><a href="https://github.com/agile-glitch/AgileSynth/blob/main/README.md">README — every page in detail</a></li>
+      <li><a href="https://github.com/agile-glitch/AgileSynth/blob/main/DISCLAIMER.md">DISCLAIMER.md</a></li>
+      <li><a href="https://github.com/agile-glitch/AgileSynth/blob/main/DATA_LICENCES.md">DATA_LICENCES.md — what each data file is built from</a></li>
+    </ul>
+  </div>
+</footer>
+</div>
+
+<p class="hint-live" id="hintLive" role="status">You are using <b id="liveName">Sketcher</b>, live. Switch apps top right; Esc or “Back to the tour” returns to the page.</p>
+
+<script src="agilesynth/live.js"></script>
 </body>
 </html>
