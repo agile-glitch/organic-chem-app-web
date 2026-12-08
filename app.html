@@ -18,6 +18,7 @@
     <button class="tab" data-page="simulate">Simulate</button>
     <button class="tab" data-page="possib">Possibilities</button>
     <button class="tab" data-page="valid">Validation</button>
+    <button class="tab" data-page="explorer">Explorer</button>
     <button class="tab" data-page="knowledge">Tables</button>
     <a class="tab" href="credits.html" target="_blank" rel="noopener">Credits</a>
     <span class="app-version" id="appVersion"></span>
@@ -215,6 +216,47 @@
         </div>
       </div>
     </section>
+    <section class="page" id="page-explorer">
+      <div class="expl">
+        <div class="expl-head">
+          <h2 style="margin-top:0">Compound Explorer <small id="explCount"></small></h2>
+          <div class="toolbar expl-search">
+            <span class="import-wrap">
+              <input id="explInput" placeholder="Search by name, SMILES, InChIKey, CAS, ChEMBL, PubChem, UniProt or AG4 code" spellcheck="false" autocomplete="off" aria-label="Search the compound database">
+              <div class="suggest" id="explSuggest" hidden></div>
+            </span>
+            <button id="explGo" class="primary">Search</button>
+            <button id="explRandom" title="Show a random compound from the database">Random</button>
+            <button id="explClear" title="Clear the search and results">Clear</button>
+          </div>
+        </div>
+        <div id="explStatus" class="expl-status" hidden></div>
+        <div class="expl-body">
+          <div id="explResults" class="expl-results"></div>
+          <div id="explDetail" class="expl-detail" hidden>
+            <div class="expl-detail-head">
+              <h3 id="explName"></h3>
+              <div id="explFormula" class="expl-formula"></div>
+            </div>
+            <div class="expl-detail-body">
+              <div class="expl-detail-info">
+                <table class="expl-table" id="explInfo"></table>
+                <div class="expl-links" id="explLinks"></div>
+                <div class="expl-actions">
+                  <button id="explViewMol" class="primary" title="Open in the Molecule tab with 2D/3D view and all labels">View in Molecule tab</button>
+                  <button id="explCopySmiles" title="Copy the SMILES to the clipboard">Copy SMILES</button>
+                  <button id="explCopyInchi" title="Copy the InChIKey to the clipboard">Copy InChIKey</button>
+                </div>
+              </div>
+              <div class="expl-detail-also" id="explAlso" hidden>
+                <h4>Also known as</h4>
+                <div id="explAlsoList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="page" id="page-knowledge">
       <div class="kb">
         <h2 style="margin-top:0">Reference tables <small>the chemistry, biochemistry and medicine tables AgileSynth reads</small></h2>
@@ -320,6 +362,7 @@
   <script src="js/agilesynth_labels.js?v=1.2.1"></script>
   <script src="js/mol_code.js?v=1.2.1"></script>
   <script src="js/molview.js?v=1.2.1"></script>
+  <script src="js/explorer.js?v=1.2.1"></script>     <!-- Compound Explorer: search and browse the 4.7M AG4 database -->
   <script src="js/knowledge.js?v=1.2.1"></script>   <!-- the Tables page (data/knowledge/, from AgileSynth) -->
   <script src="js/version.js?v=1.2.1"></script>
   <script src="js/gate.js?v=1.2.1"></script>

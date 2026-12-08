@@ -652,6 +652,52 @@ html.embedded .tabs { visibility: hidden; height: 44px; overflow: hidden; }
 .atlas-risk { font-weight: 600; } .atlas-risk.high { color: #b3261e; } .atlas-risk.mid { color: #a15c00; } .atlas-risk.low { color: #1e7d32; }
 .atlas-src { color: #999; font-size: 11px; margin-top: 2px; }
 #page-draw { padding: 0; }
+/* Compound Explorer (js/explorer.js) */
+.expl { max-width: 1200px; margin: 0 auto; font: 14px system-ui, sans-serif; }
+.expl h2 { font: 600 17px system-ui, sans-serif; margin: 0 0 10px; }
+.expl h2 small { font-weight: 400; color: #777; font-size: 13px; margin-left: 8px; }
+.expl-head { margin-bottom: 12px; }
+.expl-search { margin-top: 8px; }
+.expl-search .import-wrap { flex: 1 1 400px; }
+.expl-status { font-size: 13px; color: #555; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.expl-body { display: flex; gap: 20px; align-items: flex-start; }
+.expl-results { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 200px); overflow-y: auto; }
+.expl-card { border: 1px solid #ddd; border-radius: 5px; padding: 10px 14px; cursor: pointer; transition: border-color .15s; }
+.expl-card:hover { border-color: #888; background: #f9f9f9; }
+.expl-card-name { font-weight: 600; font-size: 14px; word-break: break-word; }
+.expl-card-formula { font-size: 13px; color: #333; margin-top: 2px; }
+.expl-card-formula sub { font-size: 10px; }
+.expl-card-ids { font-size: 12px; color: #777; margin-top: 3px; }
+.expl-card-kind { font-size: 11px; color: #999; margin-top: 2px; }
+.expl-dim { color: #aaa; }
+.expl-detail { flex: 1 1 500px; min-width: 320px; border: 1px solid #ccc; border-radius: 6px; padding: 18px 22px; background: #fafafa; }
+.expl-detail-head h3 { margin: 0 0 4px; font-size: 18px; word-break: break-word; }
+.expl-detail-head .expl-formula { font-size: 15px; color: #333; margin-bottom: 12px; }
+.expl-detail-head .expl-formula sub { font-size: 11px; }
+.expl-table { border-collapse: collapse; width: 100%; font-size: 13px; margin-bottom: 14px; }
+.expl-table th { text-align: left; color: #666; font-weight: 500; padding: 4px 10px 4px 0; white-space: nowrap; vertical-align: top; width: 90px; }
+.expl-table td { padding: 4px 0; word-break: break-all; font-family: ui-monospace, "Cascadia Code", monospace; font-size: 12px; }
+.expl-links { margin-bottom: 14px; font-size: 13px; }
+.expl-links h4 { margin: 0 0 4px; font-size: 13px; color: #555; }
+.expl-links a { color: #2f6f5e; }
+.expl-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.expl-actions button { font: 13px system-ui, sans-serif; padding: 6px 14px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
+.expl-actions button:hover { background: #eee; }
+.expl-actions .primary { background: #2f6f5e; color: #fff; border-color: #2f6f5e; font-weight: 600; }
+.expl-actions .primary:hover { background: #245a4c; }
+.expl-detail-also { margin-top: 14px; }
+.expl-detail-also h4 { margin: 0 0 6px; font-size: 13px; color: #555; }
+.expl-alias { display: inline-block; background: #eee; border-radius: 3px; padding: 2px 8px; margin: 2px 4px 2px 0; font-size: 12px; }
+.expl-welcome { padding: 20px; color: #555; }
+.expl-welcome p { margin: 0 0 8px; }
+.expl-examples { font-size: 13px; }
+.expl-eg { color: #2f6f5e; cursor: pointer; text-decoration: underline; text-decoration-color: #aaa; }
+.expl-eg:hover { text-decoration-color: #2f6f5e; }
+@media (max-width: 800px) {
+  .expl-body { flex-direction: column; }
+  .expl-results { max-height: 320px; }
+}
+
 /* the Tables page (js/knowledge.js) */
 .kb { font: 14px system-ui, sans-serif; padding: 0 4px; }
 .kb h2 { font: 600 17px system-ui, sans-serif; margin: 14px 0 8px; }

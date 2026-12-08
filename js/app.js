@@ -42,6 +42,7 @@
     ['Retro', 'plan', 'retro', 'retroTarget'],
     ['MolView', 'show', 'mol', 'molInput'],
     ['Draw', 'showMechanism', 'draw', null, args => ({ newTab: true, title: (args[0] && args[0].title) || 'Mechanism' })],
+    ['Explorer', 'search', 'explorer', 'explInput'],
   ];
   const original = {};
   HANDOFFS.forEach(([api, fn, page, input, tabFor]) => {

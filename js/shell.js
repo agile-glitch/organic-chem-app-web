@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   const APPS = { draw: 'Draw', sketcher: 'Sketcher', mol: 'Molecule', retro: 'Retrosynthesis', reactions: 'Reactions',
-    simulate: 'Simulate', possib: 'Possibilities', valid: 'Validation', knowledge: 'Tables' };
+    simulate: 'Simulate', possib: 'Possibilities', explorer: 'Explorer', valid: 'Validation', knowledge: 'Tables' };
   const $ = id => document.getElementById(id);
   const strip = $('strip'), frames = $('frames'), home = $('home'), homeTab = $('homeTab');
   const open = [];             // {app, n, name, tab, frame, ready, queue[], used}
