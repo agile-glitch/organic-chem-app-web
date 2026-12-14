@@ -332,15 +332,15 @@
   const labelled = a => a.element !== 'C' || a.charge || a.radical || bondsOf(a.id).length === 0;
   const chargeText = a => (Math.abs(a.charge) > 1 ? Math.abs(a.charge) : '') + (a.charge > 0 ? '+' : '−');
 
-  function drawBond(b, cls) {
+  function drawBond(b, cls, index = -1, picture = g) {
     const phantom = (id, pt) => ({ id, element: 'C', charge: 0, x: pt.x, y: pt.y });
     const p = b._start ? phantom(-2, b._start) : atom(b.a);
-    const q = b._end ? phantom(-1, b._end) : atom(b.b);
+    const q = b._end ? phantom(-1, b._end) : picture.atoms.find(a => a.id === b.b);
     const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1;
     const ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
     const trimP = p.id > 0 && labelled(p) ? 11 : 0, trimQ = q.id > 0 && labelled(q) ? 11 : 0;
     const x1 = p.x + ux * trimP, y1 = p.y + uy * trimP, x2 = q.x - ux * trimQ, y2 = q.y - uy * trimQ;
-    const gEl = el('g', { class: 'bond' + (cls ? ' ' + cls : ''), 'data-bond': g.bonds.indexOf(b) });
+    const gEl = el('g', { class: 'bond' + (cls ? ' ' + cls : ''), 'data-bond': index });
 
     if (b.stereo && b.order === 1) {
       const flip = b.narrow === q.id;
@@ -380,12 +380,12 @@
     const left = a.x - (10 * text.length + 6) / 2 + 3;
     return x >= left + 10 * a.element.length;
   }
-  function drawAtom(a) {
+  function drawAtom(a, picture) {
     const gEl = el('g', { class: 'atom' + (hover.atom === a ? ' hover' : ''), 'data-atom': a.id });
     if (selected.has(a.id)) gEl.appendChild(el('circle', { class: 'sel', cx: a.x, cy: a.y, r: 13 }));
     if (hover.atom === a && !labelled(a)) gEl.appendChild(el('circle', { class: 'atom-hover', cx: a.x, cy: a.y, r: 7 }));
     if (!labelled(a)) return gEl;
-    const h = a.element === 'H' || a.hideH ? 0 : C.implicitH(g, a);
+    const h = a.element === 'H' || a.hideH ? 0 : C.implicitH(picture, a);
     const text = a.element + (h ? 'H' : '') + (h > 1 ? h : '') + (a.charge ? chargeText(a) : '') + (a.radical ? '•' : '');
     const w = 10 * text.length + 6;
     gEl.appendChild(el('rect', { class: 'label-bg', x: a.x - w / 2, y: a.y - 11, width: w, height: 22, rx: 3 }));
@@ -399,11 +399,15 @@
 
   function render(preview) {
     svg.replaceChildren();
-    for (const b of g.bonds) svg.appendChild(drawBond(b, hover.bond === b ? 'hover' : ''));
+    const picture = window.MolDraw.withStereoPairs(g);
+    picture.bonds.forEach((b, i) => {
+      const extra = i >= g.bonds.length;
+      svg.appendChild(drawBond(b, hover.bond === g.bonds[i] ? 'hover' : '', extra ? -1 : i, picture));
+    });
     if (preview && preview.bond) svg.appendChild(drawBond(preview.bond, 'preview'));
     if (preview && preview.points) for (let k = 1; k < preview.points.length; k++) svg.appendChild(drawBond({ order: 1, _start: preview.points[k - 1], _end: preview.points[k] }, 'preview'));
     if (preview && preview.ghost) for (const p of preview.ghost) svg.appendChild(el('circle', { class: 'ghost', cx: p.x, cy: p.y, r: 2.5 }));
-    for (const a of g.atoms) svg.appendChild(drawAtom(a));
+    for (const a of picture.atoms) svg.appendChild(drawAtom(a, picture));
     if (preview && preview.marquee) {
       const m = preview.marquee;
       svg.appendChild(el('rect', { class: 'marquee', x: Math.min(m.x1, m.x2), y: Math.min(m.y1, m.y2), width: Math.abs(m.x2 - m.x1), height: Math.abs(m.y2 - m.y1) }));

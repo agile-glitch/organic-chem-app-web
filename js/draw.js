@@ -217,7 +217,7 @@
       if (this.graph && this.graph.atoms.length) {
         const g = { atoms: this.graph.atoms.map(a => ({ ...a })), bonds: this.graph.bonds.map(b => ({ ...b })), nextId: this.graph.nextId };
         if (g.bonds.length && window.MolDraw) window.MolDraw.layoutKeepingStereo(g); else C.layoutGraph(g);
-        this.lay = g;
+        this.lay = window.MolDraw.withStereoPairs(g);
       } else this.graph = null;
       this.refreshDisplay();
     }
@@ -234,7 +234,10 @@
         const lens = g.bonds.map(b => { const p = at.get(b.a), q = at.get(b.b); return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : 0; }).filter(x => x > 1e-6);
         const k = lens.length ? BOND_LEN / (lens.reduce((s, x) => s + x, 0) / lens.length) : 1;
         this.graph = g;
-        this.lay = { atoms: g.atoms.map(a => ({ ...a, x: (+a.x || 0) * k, y: (+a.y || 0) * k })), bonds: g.bonds.map(b => ({ ...b })), nextId: g.nextId };
+        this.lay = window.MolDraw.withStereoPairs({
+          atoms: g.atoms.map(a => ({ ...a, x: (+a.x || 0) * k, y: (+a.y || 0) * k })),
+          bonds: g.bonds.map(b => ({ ...b })), nextId: g.nextId
+        });
         if (smiles != null) this.smiles = String(smiles); else { try { this.smiles = C.toSmiles(g); } catch (e) { this.smiles = ''; } }
       }
       this.refreshDisplay();
@@ -1225,7 +1228,7 @@
     const original = { smiles: box.smiles }, pv = new MoleculeBox(); let current = box.smiles;
     const pvSvg = h('svg', { width: 520, height: 280, viewBox: '0 0 520 280' }); previewBox.appendChild(pvSvg);
     function redraw() {
-      pv.setMolecule(current); pvSvg.textContent = '';
+      pv.setGraph(box.graph, current); pvSvg.textContent = '';
       pv.autoFit = true; pv.x = (520 - pv.w) / 2; pv.y = (280 - pv.h) / 2;
       const sc = Math.min(1, 500 / pv.w, 270 / pv.h); pvSvg.setAttribute('viewBox', `${-(520 / sc - 520) / 2} ${-(280 / sc - 280) / 2} ${520 / sc} ${280 / sc}`);
       pv.render(); pvSvg.appendChild(pv.g);
@@ -1254,7 +1257,7 @@
     q('[data-done]').addEventListener('click', close);
     q('[data-sketch]').addEventListener('click', () => {
       if (!window.Sketcher) return;
-      try { window.Sketcher.graph = current ? C.parseSmiles(current) : { atoms: [], bonds: [], nextId: 1 }; } catch (e) { /* empty */ }
+      try { window.Sketcher.graph = box.graph ? structuredClone(box.graph) : { atoms: [], bonds: [], nextId: 1 }; } catch (e) { /* empty */ }
       close();
       document.querySelector('.tab[data-page="sketcher"]').click();
       const bar2 = document.createElement('div'); bar2.className = 'dr-send';
@@ -1264,7 +1267,7 @@
       bar2.querySelector('[data-send]').addEventListener('click', () => {
         let smi = ''; try { smi = window.Sketcher.smiles(); } catch (e) { /* none */ }
         bar2.remove(); document.querySelector('.tab[data-page="draw"]').click();
-        if (smi && items.includes(box)) box.setMolecule(smi);
+        if (smi && items.includes(box)) box.setGraph(window.Sketcher.graph, smi);
       });
     });
     modal.addEventListener('pointerdown', e => { if (e.target === modal) close(); });

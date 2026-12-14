@@ -866,13 +866,16 @@
     for (const n of notes) g.appendChild(el('text', { x: r2(n.x), y: r2(n.base), 'data-atom': n.i }, n.text));
     return g;
   }
-  function drawHits(scene) {
+  // Display-only hydrogens and their bonds have no selectable record index.
+  function drawHits(scene, mol) {
     const g = el('g', { class: 'mv-2d-hits' });
     for (const b of scene.bonds) {
+      if (b.k >= mol.bondCount) continue;
       const h = b.hit;
       g.appendChild(el('line', { x1: r2(h.x1), y1: r2(h.y1), x2: r2(h.x2), y2: r2(h.y2), stroke: '#000', 'stroke-opacity': 0, 'stroke-width': HIT_BOND, 'stroke-linecap': 'butt', 'pointer-events': 'stroke', 'data-hit': 'b' + b.k }));
     }
     for (const a of scene.atoms) {
+      if (a.i >= mol.atomCount) continue;
       const ag = el('g', { 'data-hit': 'a' + a.i });
       ag.appendChild(el('circle', { cx: r2(a.X), cy: r2(a.Y), r: HIT_ATOM, fill: '#000', 'fill-opacity': 0, 'pointer-events': 'all' }));
       if (a.extent) {
@@ -945,7 +948,7 @@
       layers.notes = drawNotes(scene.notes);
       layers.electrons = drawElectrons(scene.electrons || [], style);
       for (const k of ['bonds', 'labels', 'notes', 'electrons']) layers[k].setAttribute('pointer-events', 'none');
-      layers.hits = drawHits(scene);
+      layers.hits = drawHits(scene, lastMol);
       view.append(layers.group, layers.select, layers.hover, layers.bonds, layers.labels, layers.electrons, layers.notes, layers.hits);
     }
     /* the drawing's extent, including annotations */

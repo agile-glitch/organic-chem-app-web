@@ -768,7 +768,14 @@
       try { cs.drawH = cs.drawH || drawModel(cs, true); model = cs.drawH; }
       catch (e) { cs.drawHError = e.message; model = cs.draw; }
     }
-    v2.setMolecule({ atoms: model.atoms, bonds: model.bonds, rings: model.rings });
+    // The 2D renderer uses zero-based record indices as atom ids. Append
+    // any display-only H after those indices, leaving the RDKit record intact.
+    const picture = window.MolDraw.withStereoPairs({
+      atoms: model.atoms.map((a, id) => ({ ...a, id, element: a.el })),
+      bonds: model.bonds
+    });
+    v2.setMolecule({ atoms: picture.atoms, bonds: picture.bonds, rings: model.rings,
+      atomCount: model.N, bondCount: model.M });
     v2info = { cs, withH: model.withH, N: model.N, M: model.M };
     applyLabels2D();
     applyHighlights();

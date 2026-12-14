@@ -2,7 +2,7 @@
      python tools/set_version.py 1.1.3        (1.2.0 for new features, 1.1.3 for fixes; the date defaults to today)
    which also puts ?v=<version> on every script and stylesheet the pages load, so browsers fetch the new files instead of
    running old copies they kept. */
-window.APP_VERSION = { version: '1.2.1', date: '2026-12-01' };
+window.APP_VERSION = { version: '1.2.2', date: '2026-12-14' };
 (() => {
   const v = window.APP_VERSION, el = document.getElementById('appVersion');
   if (!el) return;

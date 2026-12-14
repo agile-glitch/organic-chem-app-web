@@ -37,6 +37,15 @@
       graph.bonds.forEach(b => { if (b.order === 2) { const e = C.assignEZ(graph, b); if (e && e.label) ez.push({ a: b.a, b: b.b, label: e.label }); } });
     } catch (e) { rs.clear(); ez.length = 0; }
 
+    // Some marked centres (e.g. P and symmetric ring junctions) have no
+    // R/S label in Chem. Clean must not silently flatten or invert them.
+    const extra = new Map();
+    for (const b of graph.bonds) {
+      if (flat || !b.stereo || b.narrow == null || rs.has(b.narrow) || extra.has(b.narrow)) continue;
+      const order = C.canonicalStereoOrder(graph, b.narrow);
+      const parity = C.geometricParity(graph, b.narrow, order);
+      if (parity != null) extra.set(b.narrow, { order, parity });
+    }
     const xy = graph.atoms.map(a => ({ x: a.x, y: a.y }));
     const marks = graph.bonds.map(b => ({ stereo: b.stereo, narrow: b.narrow }));
     const restore = () => {
@@ -49,7 +58,7 @@
 
     try {
       C.layoutGraph(graph);
-      if (!rs.size && !ez.length) return true;                    // nothing to preserve
+      if (!rs.size && !ez.length && !extra.size) return true;
       graph.bonds.forEach(b => { delete b.stereo; delete b.narrow; });
       for (const x of ez) {
         const bd = C.bondBetween(graph, x.a, x.b), e = bd && C.assignEZ(graph, bd);
@@ -58,6 +67,11 @@
       graph.atoms.forEach(a => { if (rs.has(a.id)) a.__rs = rs.get(a.id); });
       C.applyParsedStereo(graph);
       graph.atoms.forEach(a => { delete a.__rs; });
+      for (const [id, { order, parity }] of extra) {
+        const matches = () => C.geometricParity(graph, id, order) === parity &&
+          !graph.bonds.some(b => b.narrow === id && b.stereo && b.order !== 1);
+        if (!matches() && !C.realizeStereo(graph, id, matches)) { restore(); return false; }
+      }
       for (const [id, label] of rs) { const r = C.assignRS(graph, id); if (!r || r.label !== label) { restore(); return false; } }
       for (const x of ez) {
         const bd = C.bondBetween(graph, x.a, x.b), e = bd && C.assignEZ(graph, bd);
@@ -65,6 +79,108 @@
       }
       return true;
     } catch (e) { restore(); return false; }
+  }
+
+  /* Complete a single tetrahedral mark in the picture only. Atom and bond
+     indices stay stable for selection and arrows. A displayed implicit H
+     never becomes part of the editable molecule or its SMILES. */
+  function withStereoPairs(graph) {
+    const centers = new Set();
+    for (const b of graph.bonds) {
+      if (b.stereo === 'wedge' || b.stereo === 'dash' || b.stereo === 'hash') centers.add(b.narrow);
+    }
+    if (!centers.size) return graph;
+    const C = window.Chem, atoms = graph.atoms.slice(), bonds = graph.bonds.slice();
+    const byId = new Map(atoms.map(a => [a.id, a]));
+    const incident = new Map(atoms.map(a => [a.id, []]));
+    bonds.forEach((b, i) => { incident.get(b.a)?.push(i); incident.get(b.b)?.push(i); });
+    let nextId = atoms.reduce((max, a) => Math.max(max, a.id + 1), 0);
+    // Centres with an implicit H can often free a shared bond for a
+    // neighbouring four-branch centre, which has fewer choices.
+    const degree = id => incident.get(id)?.length || 0;
+    for (const id of [...centers].sort((a, b) => degree(a) - degree(b))) {
+      const c = byId.get(id), edges = incident.get(id);
+      if (!c || edges.length < 3 || edges.length > 4) continue;
+      const marked = edges.filter(i => bonds[i].stereo && bonds[i].narrow === id);
+      if (marked.length !== 1) continue;  // respect explicit pairs
+      const first = marked[0], implicit = edges.length === 3;
+      if (implicit && (edges.some(i => bonds[i].order !== 1) || (c.hCount ?? C.implicitH(graph, c)) !== 1)) continue;
+      const ns = edges.map(i => byId.get(bonds[i].a === id ? bonds[i].b : bonds[i].a));
+      const distance = a => Math.hypot(a.x - c.x, a.y - c.y);
+      if (ns.some(a => !a || distance(a) < 1e-6)) continue;
+      const angle = a => Math.atan2(a.y - c.y, a.x - c.x);
+      const local = { atoms: [c, ...ns] };
+      const order = ns.map((a, j) => ({ kind: 'atom', id: a.id, bond: bonds[edges[j]] }));
+      if (implicit) order.push({ kind: 'H' });
+      const parity = C.geometricParity(local, id, order);
+      if (parity == null) continue;
+
+      // Prefer marks that independently specify the original handedness.
+      // Putting a dash opposite a wedge across a four-way cross fails this test.
+      order.forEach(o => { o.bond = {}; });
+      function mark(j) {
+        const item = order[j];
+        item.bond = { stereo: 'wedge', narrow: id };
+        const p = C.geometricParity(local, id, order);
+        item.bond = {};
+        return p == null ? null : p === parity ? 'wedge' : 'hash';
+      }
+      let best = null;
+      function consider(i, j, h, score) {
+        const a = mark(i);
+        let b = mark(j);
+        // A folded ring can project two neighbours onto the same ray.
+        // Then H alone has zero volume. Check the pair together instead.
+        if (h && a && !b && edges[i] === first) {
+          b = a === 'wedge' ? 'hash' : 'wedge';
+          order[i].bond = { stereo: a, narrow: id };
+          order[j].bond = { stereo: b, narrow: id };
+          const paired = C.geometricParity(local, id, order);
+          order[i].bond = {}; order[j].bond = {};
+          if (paired !== parity) return;
+        }
+        if (!a || !b || a === b) return;
+        for (const k of [i, j]) {
+          if (k >= edges.length) continue;
+          if (bonds[edges[k]].order !== 1) return;  // e.g. P=O stays double
+          if (edges[k] === first) score += 3;
+          else if (bonds[edges[k]].stereo) return;  // belongs to another centre
+          if (centers.has(ns[k].id) && degree(ns[k].id) === 4) score -= 4;
+        }
+        if (!best || score > best.score) best = { i, j, a, b, h, score };
+      }
+      if (implicit) {
+        // Try the open sectors, favouring the original mark and a clear H label.
+        const len = 0.85 * ns.reduce((sum, a) => sum + distance(a), 0) / 3;
+        const around = [0, 1, 2].sort((i, j) => angle(ns[i]) - angle(ns[j]));
+        for (let k = 0; k < 3; k++) {
+          const i = around[k], j = around[(k + 1) % 3], start = angle(ns[i]);
+          const gap = (angle(ns[j]) - start + 2 * Math.PI) % (2 * Math.PI);
+          const t = start + gap / 2;
+          const h = { id: nextId, element: 'H', charge: 0, x: c.x + len * Math.cos(t), y: c.y + len * Math.sin(t) };
+          local.atoms[4] = h;
+          order[3] = { kind: 'atom', id: nextId, bond: {} };
+          const room = atoms.reduce((d, a) => Math.min(d, Math.hypot(h.x - a.x, h.y - a.y) / len), 1);
+          const score = room + 0.1 * gap - (room < 0.55 ? 5 : 0);
+          consider(i, 3, h, score);
+          consider(j, 3, h, score);
+        }
+      } else {
+        for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+          consider(i, j, null, Math.cos(angle(ns[i]) - angle(ns[j])));
+        }
+      }
+      if (!best) continue;
+      bonds[first] = { ...bonds[first], stereo: null, narrow: undefined };
+      const setMark = (i, stereo) => { bonds[edges[i]] = { ...bonds[edges[i]], stereo, narrow: id }; };
+      setMark(best.i, best.a);
+      if (best.h) {
+        if (c.hCount) atoms[atoms.indexOf(c)] = { ...c, hCount: 0 };
+        atoms.push(best.h);
+        bonds.push({ a: id, b: nextId++, order: 1, stereo: best.b, narrow: id });
+      } else setMark(best.j, best.b);
+    }
+    return { ...graph, atoms, bonds, nextId: Math.max(graph.nextId || 0, nextId) };
   }
 
   /* svg(graph, width, height, opts)
@@ -79,8 +195,9 @@
     root.atomXY = new Map();
     root.scale = 1;
     if (!graph || !graph.atoms || !graph.atoms.length) return root;
-    const g = { atoms: graph.atoms.map(a => ({ ...a })), bonds: graph.bonds.map(b => ({ ...b })), nextId: graph.nextId };
+    let g = { atoms: graph.atoms.map(a => ({ ...a })), bonds: graph.bonds.map(b => ({ ...b })), nextId: graph.nextId };
     if (g.bonds.length && opts.layout !== false) layoutKeepingStereo(g);
+    g = withStereoPairs(g);
     const atom = id => g.atoms.find(a => a.id === id);
     const bondsOf = id => g.bonds.filter(b => b.a === id || b.b === id);
     const neighbours = id => bondsOf(id).map(b => atom(b.a === id ? b.b : b.a));
@@ -142,5 +259,5 @@
     }
     return root;
   }
-  window.MolDraw = { svg, layoutKeepingStereo };
+  window.MolDraw = { svg, layoutKeepingStereo, withStereoPairs };
 })();
