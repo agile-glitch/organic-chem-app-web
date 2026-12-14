@@ -33,7 +33,8 @@
     strip.appendChild(t.tab);
     t.frame = document.createElement('iframe');
     t.frame.title = t.name;
-    t.frame.src = `app.html?embed=${app}#${app}`;
+    // A fresh launcher must not reopen an older cached copy of Draw or Sketcher.
+    t.frame.src = `app.html?embed=${app}&v=${encodeURIComponent(window.APP_VERSION.version)}#${app}`;
     frames.appendChild(t.frame);
     open.push(t);
     show(t);
